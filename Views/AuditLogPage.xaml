@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="DocsTagger.Views.AuditLogPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+    <Grid Padding="24,16,24,16" RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="Журнал изменений" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock Text="Аудит: кто, когда и что менял. Записи журнала добавляются автоматически и правке не подлежат."
+                       Style="{StaticResource FieldDescriptionStyle}" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+            <ComboBox x:Name="ActionBox" Header="Действие" MinWidth="170" CornerRadius="0" SelectionChanged="Filter_SelectionChanged" />
+            <ComboBox x:Name="SourceBox" Header="Источник" MinWidth="150" CornerRadius="0" SelectionChanged="Filter_SelectionChanged" />
+            <NumberBox x:Name="LimitBox" Header="Записей" MinWidth="130" Minimum="50" Maximum="5000"
+                       SmallChange="50" SpinButtonPlacementMode="Inline" ValueChanged="LimitBox_ValueChanged" />
+            <Button Content="Обновить" Click="Refresh_Click" VerticalAlignment="Bottom" CornerRadius="0" />
+            <ProgressRing x:Name="BusyRing" IsActive="False" Width="20" Height="20" VerticalAlignment="Bottom" Margin="0,0,0,6" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="2" Text="{Binding StatusText, Mode=OneWay}" Style="{StaticResource FieldDescriptionStyle}" />
+
+        <Grid Grid.Row="3">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Grid Height="32" Padding="12,0" Background="{ThemeResource LayerFillColorDefaultBrush}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="150" />
+                    <ColumnDefinition Width="180" />
+                    <ColumnDefinition Width="120" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="100" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="Дата" Style="{StaticResource TableHeaderTextStyle}" />
+                <TextBlock Grid.Column="1" Text="Пользователь" Style="{StaticResource TableHeaderTextStyle}" />
+                <TextBlock Grid.Column="2" Text="Действие" Style="{StaticResource TableHeaderTextStyle}" />
+                <TextBlock Grid.Column="3" Text="Документ" Style="{StaticResource TableHeaderTextStyle}" />
+                <TextBlock Grid.Column="4" Text="Изменения" Style="{StaticResource TableHeaderTextStyle}" />
+                <TextBlock Grid.Column="5" Text="Источник" Style="{StaticResource TableHeaderTextStyle}" />
+            </Grid>
+
+            <ListView Grid.Row="1"
+                      ItemsSource="{Binding Items, Mode=OneWay}"
+                      ItemContainerStyle="{StaticResource ExplorerListViewItemStyle}"
+                      SelectionMode="Single">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Padding="12,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150" />
+                                <ColumnDefinition Width="180" />
+                                <ColumnDefinition Width="120" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="100" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding OccurredAtDisplay}" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding UserName}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="2" Text="{Binding ActionDisplay}" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="3" Text="{Binding Path}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Path}" />
+                            <TextBlock Grid.Column="4" Text="{Binding DetailsDisplay}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding DetailsDisplay}" />
+                            <TextBlock Grid.Column="5" Text="{Binding SourceDisplay}" FontSize="12" VerticalAlignment="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </Grid>
+    </Grid>
+</Page>

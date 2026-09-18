@@ -1,0 +1,30 @@
+{
+  "nav": {
+    "documents": "Документы",
+    "form": "Добавить запись",
+    "audit": "Журнал",
+    "settings": "Параметры"
+  },
+  "fields": {
+    "path": "Путь к файлу или папке (UNC)",
+    "name": "Наименование файла",
+    "description": "Описание",
+    "tags": "Введите тег и нажмите Enter (можно несколько через запятую)",
+    "search": "Нечёткий поиск по тегам, наименованию и описанию"
+  },
+  "buttons": {
+    "save": "Сохранить"
+  },
+  "test": {
+    "fileName": "Отчёт 2026.docx",
+    "folderName": "Проекты 2026",
+    "description": "Описание тестового файла",
+    "fileTags": "отчёты,План,",
+    "folderTags": "проекты,Важно,",
+    "expectedFolderTags": "Важно, проекты",
+    "fuzzyQuery": "отчот",
+    "foreignQuery": "инородныйзапрос",
+    "expectedAction": "Создание",
+    "expectedFolderType": "тип: Папка"
+  }
+}

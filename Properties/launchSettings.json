@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "DocsTagger (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "DocsTagger (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

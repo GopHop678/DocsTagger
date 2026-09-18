@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="DocsTagger.Views.DocumentsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="SearchAccelerator_Invoked" />
+        <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="AddAccelerator_Invoked" />
+        <KeyboardAccelerator Key="F5" Invoked="RefreshAccelerator_Invoked" />
+        <KeyboardAccelerator Key="Delete" Invoked="DeleteAccelerator_Invoked" />
+    </Page.KeyboardAccelerators>
+
+    <Grid Padding="24,16,24,16" RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="Документы" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock Text="Все сохранённые связки «файл + теги». Щелчок по строке открывает файл или папку в Проводнике."
+                       Style="{StaticResource FieldDescriptionStyle}" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <AutoSuggestBox x:Name="SearchBox"
+                            Grid.Column="0"
+                            PlaceholderText="Нечёткий поиск по тегам, наименованию и описанию"
+                            QueryIcon="Find"
+                            CornerRadius="0"
+                            TextChanged="SearchBox_TextChanged" />
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Margin="12,0,0,0">
+                <ToggleSwitch x:Name="FuzzyToggle" OnContent="Нечёткий" OffContent="Точный" Toggled="FuzzyToggle_Toggled" />
+                <TextBlock x:Name="DistanceInfo" VerticalAlignment="Center" Style="{StaticResource FieldDescriptionStyle}" />
+                <Button Click="Add_Click" CornerRadius="0" ToolTipService.ToolTip="Новая запись">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <SymbolIcon Symbol="Add" />
+                        <TextBlock Text="Добавить" />
+                    </StackPanel>
+                </Button>
+                <Button Click="Refresh_Click" CornerRadius="0" ToolTipService.ToolTip="Обновить список">
+                    <SymbolIcon Symbol="Refresh" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <StackPanel Grid.Row="2" Spacing="4">
+            <InfoBar x:Name="ConnectionBar" IsOpen="False" IsClosable="False" Severity="Warning" />
+            <InfoBar x:Name="TransientBar" IsOpen="False" IsClosable="True" Severity="Warning" />
+            <TextBlock Text="{Binding StatusText, Mode=OneWay}" Style="{StaticResource FieldDescriptionStyle}" />
+        </StackPanel>
+
+        <Grid Grid.Row="3">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Grid Height="32" Padding="12,0" Background="{ThemeResource LayerFillColorDefaultBrush}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="150" />
+                    <ColumnDefinition Width="140" />
+                    <ColumnDefinition Width="96" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="NameHeader" Grid.Column="0" Text="Наименование файла" Style="{StaticResource TableHeaderTextStyle}"
+                           Tapped="SortHeader_Tapped" Tag="name" />
+                <TextBlock x:Name="DescriptionHeader" Grid.Column="1" Text="Описание" Style="{StaticResource TableHeaderTextStyle}"
+                           Tapped="SortHeader_Tapped" Tag="description" />
+                <TextBlock x:Name="TagsHeader" Grid.Column="2" Text="Теги (по алфавиту)" Style="{StaticResource TableHeaderTextStyle}"
+                           Tapped="SortHeader_Tapped" Tag="tags" />
+                <TextBlock x:Name="CreatedHeader" Grid.Column="3" Text="Дата создания" Style="{StaticResource TableHeaderTextStyle}"
+                           Tapped="SortHeader_Tapped" Tag="created" />
+                <TextBlock x:Name="SourceHeader" Grid.Column="4" Text="Источник" Style="{StaticResource TableHeaderTextStyle}"
+                           Tapped="SortHeader_Tapped" Tag="source" />
+                <TextBlock Grid.Column="5" Text="Действия" Style="{StaticResource TableHeaderTextStyle}" />
+            </Grid>
+
+            <Grid Grid.Row="1">
+                <ListView x:Name="DocumentsList"
+                          ItemsSource="{Binding Items, Mode=OneWay}"
+                          ItemContainerStyle="{StaticResource ExplorerListViewItemStyle}"
+                          SelectionMode="Single"
+                          IsItemClickEnabled="True"
+                          ItemClick="DocumentsList_ItemClick">
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Padding="12,4" Background="Transparent"
+                                  AutomationProperties.Name="{Binding Name}">
+                                <Grid.ContextFlyout>
+                                    <MenuFlyout>
+                                        <MenuFlyoutItem Text="Открыть в Проводнике" Click="OpenRow_Click" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Text="Изменить" Click="EditRow_Click" />
+                                        <MenuFlyoutItem Text="Копировать путь" Click="CopyPathRow_Click" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Text="Удалить из базы" Click="DeleteRow_Click" />
+                                    </MenuFlyout>
+                                </Grid.ContextFlyout>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="96" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <FontIcon Glyph="{Binding IsFolder, Converter={StaticResource FolderGlyphConverter}}" FontSize="14" />
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                               ToolTipService.ToolTip="{Binding UncPath}" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <TextBlock Grid.Column="1" Text="{Binding Description}" TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" ToolTipService.ToolTip="{Binding Description}" />
+
+                                <TextBlock Grid.Column="2" Text="{Binding TagsDisplay}" TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" ToolTipService.ToolTip="{Binding TagsDisplay}" />
+
+                                <TextBlock Grid.Column="3" Text="{Binding CreatedAtDisplay}" VerticalAlignment="Center" />
+
+                                <TextBlock Grid.Column="4" Text="{Binding SourceDisplay}" VerticalAlignment="Center" />
+
+                                <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                    <Button Click="EditRow_Click" Padding="6" Background="Transparent" BorderThickness="0"
+                                            CornerRadius="0" ToolTipService.ToolTip="Изменить">
+                                        <SymbolIcon Symbol="Edit" />
+                                    </Button>
+                                    <Button Click="DeleteRow_Click" Padding="6" Background="Transparent" BorderThickness="0"
+                                            CornerRadius="0" ToolTipService.ToolTip="Удалить из базы">
+                                        <SymbolIcon Symbol="Delete" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+
+                <TextBlock x:Name="EmptyState"
+                           Text="{Binding EmptyStateText, Mode=OneWay}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Style="{StaticResource FieldDescriptionStyle}"
+                           Visibility="Collapsed" />
+            </Grid>
+        </Grid>
+    </Grid>
+</Page>
