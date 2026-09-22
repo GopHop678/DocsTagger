@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using DocsTagger.Models;
@@ -112,7 +112,7 @@ namespace DocsTagger.Tests
 
         private int CountSharedRecords()
         {
-            var repository = new SqliteDocumentRepository(_sharedDatabasePath, DocumentSource.Shared, _log, _user);
+            var repository = new SqliteDocumentRepository(_sharedDatabasePath, DocumentSource.Shared, _log, _user, _pathService);
             return repository.GetAll().Count;
         }
 

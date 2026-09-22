@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using DocsTagger.Infrastructure;
@@ -16,10 +16,13 @@ namespace DocsTagger.Controls
     public sealed partial class PathDropField : UserControl
     {
         private bool _updatingTextBox;
+        private readonly string _defaultHint;
 
         public PathDropField()
         {
             InitializeComponent();
+
+            _defaultHint = DropHintText.Text;
         }
 
         /// <summary>Событие при изменении пути (ввод, вставка или перетаскивание).</summary>
@@ -31,11 +34,11 @@ namespace DocsTagger.Controls
             typeof(PathDropField),
             new PropertyMetadata(string.Empty, OnPathPropertyChanged));
 
-        public static readonly DependencyProperty IsFolderProperty = DependencyProperty.Register(
-            nameof(IsFolder),
-            typeof(bool),
+        public static readonly DependencyProperty StatusTextProperty = DependencyProperty.Register(
+            nameof(StatusText),
+            typeof(string),
             typeof(PathDropField),
-            new PropertyMetadata(false, OnIsFolderPropertyChanged));
+            new PropertyMetadata(string.Empty, OnStatusTextPropertyChanged));
 
         public static readonly DependencyProperty HeaderTextProperty = DependencyProperty.Register(
             nameof(HeaderText),
@@ -49,11 +52,14 @@ namespace DocsTagger.Controls
             set => SetValue(PathProperty, value);
         }
 
-        /// <summary>true, если путь указывает на папку.</summary>
-        public bool IsFolder
+        /// <summary>
+        /// Текст лейбла под полем: описание текущего значения (файл, папка, ссылка, текст).
+        /// Пустое значение возвращает подсказку о перетаскивании.
+        /// </summary>
+        public string StatusText
         {
-            get => (bool)GetValue(IsFolderProperty);
-            set => SetValue(IsFolderProperty, value);
+            get => (string)GetValue(StatusTextProperty);
+            set => SetValue(StatusTextProperty, value);
         }
 
         public string HeaderText
@@ -76,20 +82,19 @@ namespace DocsTagger.Controls
             control._updatingTextBox = false;
         }
 
-        private static void OnIsFolderPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        private static void OnStatusTextPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             var control = (PathDropField)d;
-            var isFolder = e.NewValue is bool value && value;
+            var value = (e.NewValue as string ?? string.Empty).Trim();
 
-            control.DropHintText.Text = isFolder
-                ? "Выбрана папка — путь подставлен из свойств папки."
-                : "Перетащите сюда файл или папку из Проводника — путь подставится автоматически.";
+            control.DropHintText.Text = value.Length == 0 ? control._defaultHint : value;
         }
 
         private static void OnHeaderTextPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             var control = (PathDropField)d;
-            control.PathBox.Header = e.NewValue as string ?? string.Empty;
+            control.HeaderLabel.Text = e.NewValue as string ?? string.Empty;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(control.PathBox, e.NewValue as string ?? string.Empty);
         }
 
         private void PathBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -97,6 +102,11 @@ namespace DocsTagger.Controls
             if (_updatingTextBox) return;
 
             Path = PathBox.Text;
+
+            // Лейбл о выбранном объекте обновляется на каждое изменение поля:
+            // пока вид значения не пересчитан, показываем подсказку, а не устаревший текст.
+            StatusText = string.Empty;
+
             PathChanged?.Invoke(this, EventArgs.Empty);
         }
 
@@ -143,7 +153,6 @@ namespace DocsTagger.Controls
                     if (items.Count > 0)
                     {
                         var item = items[0];
-                        IsFolder = item is StorageFolder;
                         Path = item.Path ?? string.Empty;
                         PathChanged?.Invoke(this, EventArgs.Empty);
                         return;
@@ -176,7 +185,6 @@ namespace DocsTagger.Controls
             var file = await picker.PickSingleFileAsync();
             if (file == null) return;
 
-            IsFolder = false;
             Path = file.Path ?? string.Empty;
             PathChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -191,7 +199,6 @@ namespace DocsTagger.Controls
             var folder = await picker.PickSingleFolderAsync();
             if (folder == null) return;
 
-            IsFolder = true;
             Path = folder.Path ?? string.Empty;
             PathChanged?.Invoke(this, EventArgs.Empty);
         }

@@ -1,7 +1,8 @@
-using System;
+﻿using System;
 using System.Threading.Tasks;
 using DocsTagger.Infrastructure;
 using DocsTagger.Models;
+using DocsTagger.Services;
 using DocsTagger.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -29,6 +30,10 @@ namespace DocsTagger.Views
             _searchTimer.IsRepeating = false;
             _searchTimer.Tick += (_, _) => RunSearch();
 
+            // Все всплывающие уведомления скрываются автоматически через 5 секунд.
+            InfoBarAutoClose.Enable(ConnectionBar);
+            InfoBarAutoClose.Enable(TransientBar);
+
             FuzzyToggle.IsOn = ViewModel.UseFuzzySearch;
 
             Loaded += OnLoaded;
@@ -54,6 +59,12 @@ namespace DocsTagger.Views
         {
             await ViewModel.LoadAsync();
             UpdateVisualState();
+
+            if (Shell.PendingMessage != null)
+            {
+                ShowTransient("Запись сохранена.", Shell.PendingIsError ? InfoBarSeverity.Error : InfoBarSeverity.Success);
+                Shell.ClearStatus();
+            }
         }
 
         private void RunSearch()
@@ -65,8 +76,8 @@ namespace DocsTagger.Views
 
         private void UpdateVisualState()
         {
-            ConnectionBar.IsOpen = ViewModel.HasConnectionWarning;
-            ConnectionBar.Message = ViewModel.ConnectionStatus;
+            InfoBarAutoClose.Set(ConnectionBar, ViewModel.ConnectionStatus,
+                InfoBarSeverity.Warning, ViewModel.HasConnectionWarning);
 
             DistanceInfo.Text = ViewModel.UseFuzzySearch
                 ? $"N = {ViewModel.MaxDistance}"
@@ -184,17 +195,25 @@ namespace DocsTagger.Views
 
         private void OpenRecord(DocumentRecord record)
         {
-            if (!ViewModel.OpenInExplorer(record))
+            var result = ViewModel.Open(record);
+
+            if (result.Outcome == OpenOutcome.CopiedText)
             {
-                ShowTransient($"Путь недоступен: {record.UncPath}", InfoBarSeverity.Warning);
+                ShowTransient("Значение скопировано в буфер обмена.", InfoBarSeverity.Success);
+            }
+            else if (result.Outcome == OpenOutcome.NothingToOpen)
+            {
+                ShowTransient("Нечего открывать: значение пустое.", InfoBarSeverity.Warning);
+            }
+            else if (result.Outcome == OpenOutcome.Failed)
+            {
+                ShowTransient(result.Error ?? "Не удалось открыть значение.", InfoBarSeverity.Warning);
             }
         }
 
         private void ShowTransient(string message, InfoBarSeverity severity)
         {
-            TransientBar.Message = message;
-            TransientBar.Severity = severity;
-            TransientBar.IsOpen = true;
+            InfoBarAutoClose.Show(TransientBar, message, severity);
         }
 
         private async Task<bool> ConfirmAsync(string title, string message, string primaryText)

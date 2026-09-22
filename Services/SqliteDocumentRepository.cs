@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -11,15 +11,15 @@ namespace DocsTagger.Services
     public sealed partial class SqliteDocumentRepository : IDocumentRepository
     {
         private const string SelectDocuments = @"
-SELECT id, name, unc_path, path_key, description, is_folder, created_at, updated_at, created_by, updated_by
+SELECT id, name, unc_path, path_key, description, is_folder, target_kind, created_at, updated_at, created_by, updated_by
 FROM documents;";
 
         private const string SelectDocumentByKey = @"
-SELECT id, name, unc_path, path_key, description, is_folder, created_at, updated_at, created_by, updated_by
+SELECT id, name, unc_path, path_key, description, is_folder, target_kind, created_at, updated_at, created_by, updated_by
 FROM documents WHERE path_key = $key;";
 
         private const string SelectDocumentById = @"
-SELECT id, name, unc_path, path_key, description, is_folder, created_at, updated_at, created_by, updated_by
+SELECT id, name, unc_path, path_key, description, is_folder, target_kind, created_at, updated_at, created_by, updated_by
 FROM documents WHERE id = $id;";
 
         private const string SelectAllTagLinks = @"
@@ -37,13 +37,15 @@ ORDER BY t.name COLLATE NOCASE;";
 
         private readonly ILog _log;
         private readonly IUserContext _user;
+        private readonly IPathService _paths;
 
-        public SqliteDocumentRepository(string databasePath, DocumentSource source, ILog log, IUserContext user)
+        public SqliteDocumentRepository(string databasePath, DocumentSource source, ILog log, IUserContext user, IPathService paths)
         {
             DatabasePath = databasePath;
             Source = source;
             _log = log;
             _user = user;
+            _paths = paths;
         }
 
         public DocumentSource Source { get; }
@@ -58,7 +60,7 @@ ORDER BY t.name COLLATE NOCASE;";
                 () =>
                 {
                     using var connection = SqliteConnectionFactory.Open(DatabasePath);
-                    SqliteSchema.Ensure(connection);
+                    SqliteSchema.Ensure(connection, _paths, _log);
                     return true;
                 },
                 _log,
@@ -99,7 +101,7 @@ ORDER BY t.name COLLATE NOCASE;";
                 () =>
                 {
                     using var connection = SqliteConnectionFactory.Open(DatabasePath);
-                    SqliteSchema.Ensure(connection);
+                    SqliteSchema.Ensure(connection, _paths, _log);
 
                     var records = new List<DocumentRecord>();
                     var index = new Dictionary<string, DocumentRecord>(StringComparer.Ordinal);
@@ -149,7 +151,7 @@ ORDER BY t.name COLLATE NOCASE;";
                 () =>
                 {
                     using var connection = SqliteConnectionFactory.Open(DatabasePath);
-                    SqliteSchema.Ensure(connection);
+                    SqliteSchema.Ensure(connection, _paths, _log);
 
                     DocumentRecord? record = null;
 
@@ -191,7 +193,7 @@ ORDER BY t.name COLLATE NOCASE;";
                 () =>
                 {
                     using var connection = SqliteConnectionFactory.Open(DatabasePath);
-                    SqliteSchema.Ensure(connection);
+                    SqliteSchema.Ensure(connection, _paths, _log);
 
                     var tags = new List<string>();
                     using var command = connection.CreateCommand();
@@ -234,10 +236,11 @@ ORDER BY t.name COLLATE NOCASE;";
                 PathKey = reader.GetString(3),
                 Description = reader.GetString(4),
                 IsFolder = reader.GetInt64(5) != 0,
-                CreatedAt = ParseDate(reader.GetString(6)),
-                UpdatedAt = ParseDate(reader.GetString(7)),
-                CreatedBy = reader.GetString(8),
-                UpdatedBy = reader.GetString(9)
+                Kind = ParseKind(reader.GetString(6), reader.GetInt64(5) != 0),
+                CreatedAt = ParseDate(reader.GetString(7)),
+                UpdatedAt = ParseDate(reader.GetString(8)),
+                CreatedBy = reader.GetString(9),
+                UpdatedBy = reader.GetString(10)
             };
         }
 
@@ -253,6 +256,26 @@ ORDER BY t.name COLLATE NOCASE;";
             return DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed)
                 ? parsed
                 : DateTimeOffset.UtcNow;
+        }
+        internal static TargetKind ParseKind(string? value, bool isFolder)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return isFolder ? TargetKind.Folder : TargetKind.File;
+            }
+
+            return value.ToLowerInvariant() switch
+            {
+                "folder" => TargetKind.Folder,
+                "link" => TargetKind.Link,
+                "text" => TargetKind.Text,
+                _ => TargetKind.File
+            };
+        }
+
+        internal static string ToStorageValue(TargetKind kind)
+        {
+            return kind.ToString().ToLowerInvariant();
         }
     }
 }

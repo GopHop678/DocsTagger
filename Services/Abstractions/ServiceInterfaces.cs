@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using DocsTagger.Models;
 
@@ -57,9 +57,21 @@ namespace DocsTagger.Services
     {
         string Normalize(string path);
 
-        string MakeKey(string path);
+        /// <summary>Нормализация значения: ссылки не меняются, пути приводятся к каноническому виду.</summary>
+        string NormalizeTarget(string value);
+
+        /// <summary>Значение похоже на веб-ссылку или адрес сайта.</summary>
+        bool IsLink(string value);
+
+        /// <summary>Вид значения: файл, папка, ссылка или произвольный текст.</summary>
+        TargetKind Classify(string value);
+
+        string MakeKey(string value);
 
         bool IsAbsolutePath(string path);
+
+        /// <summary>Наименование по умолчанию: последний сегмент пути или хост и путь ссылки.</summary>
+        string GetSuggestedName(string value);
 
         string GetName(string path);
 
@@ -68,10 +80,35 @@ namespace DocsTagger.Services
         bool IsDirectory(string path);
     }
 
-    /// <summary>Открытие файла или папки в Проводнике Windows.</summary>
-    public interface IExplorerService
+    /// <summary>Результат попытки открыть значение записи.</summary>
+    public enum OpenOutcome
     {
-        bool Open(string path);
+        /// <summary>Открыто в Проводнике или браузере.</summary>
+        Opened,
+
+        /// <summary>Произвольный текст скопирован в буфер обмена.</summary>
+        CopiedText,
+
+        /// <summary>Открывать нечего (значение не задано).</summary>
+        NothingToOpen,
+
+        /// <summary>Не удалось открыть (нет доступа, битая ссылка и т. п.).</summary>
+        Failed
+    }
+
+    /// <summary>Результат операции открытия.</summary>
+    public readonly record struct OpenResult(OpenOutcome Outcome, string? Error = null);
+
+    /// <summary>Открытие значения: файл и папка — Проводник, ссылка — браузер, текст — буфер обмена.</summary>
+    public interface ITargetOpener
+    {
+        OpenResult Open(string value, TargetKind kind);
+    }
+
+    /// <summary>Буфер обмена Windows.</summary>
+    public interface IClipboardService
+    {
+        bool TrySetText(string text);
     }
 
     /// <summary>Нечёткий/точный поиск по загруженным записям.</summary>

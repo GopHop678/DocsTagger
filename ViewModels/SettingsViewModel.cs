@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -15,20 +15,20 @@ namespace DocsTagger.ViewModels
         private readonly ISettingsService _settings;
         private readonly DocumentStore _store;
         private readonly IAppPaths _appPaths;
-        private readonly IExplorerService _explorer;
+        private readonly ITargetOpener _opener;
         private readonly ILog _log;
 
         public SettingsViewModel(
             ISettingsService settings,
             DocumentStore store,
             IAppPaths appPaths,
-            IExplorerService explorer,
+            ITargetOpener opener,
             ILog log)
         {
             _settings = settings;
             _store = store;
             _appPaths = appPaths;
-            _explorer = explorer;
+            _opener = opener;
             _log = log;
 
             Load();
@@ -230,13 +230,13 @@ namespace DocsTagger.ViewModels
         /// <summary>Открывает папку данных приложения в Проводнике.</summary>
         public void OpenDataFolder()
         {
-            _explorer.Open(_appPaths.DataDirectory);
+            _opener.Open(_appPaths.DataDirectory, TargetKind.Folder);
         }
 
         /// <summary>Открывает папку журналов приложения.</summary>
         public void OpenLogFolder()
         {
-            _explorer.Open(_appPaths.LogDirectory);
+            _opener.Open(_appPaths.LogDirectory, TargetKind.Folder);
         }
 
         private static void AddChange(Dictionary<string, string[]> changes, string field, string? oldValue, string? newValue)

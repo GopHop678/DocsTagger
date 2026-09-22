@@ -1,9 +1,13 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using DocsTagger.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 
 namespace DocsTagger.Controls
 {
@@ -16,6 +20,9 @@ namespace DocsTagger.Controls
         public TagEditor()
         {
             InitializeComponent();
+
+            // Клик по текстовому полю открывает список подсказок (в том числе когда поле уже в фокусе).
+            TagInput.AddHandler(PointerPressedEvent, new PointerEventHandler(TagInput_PointerPressed), true);
         }
 
         /// <summary>Провайдер подсказок: строка запроса → список тегов.</summary>
@@ -49,7 +56,7 @@ namespace DocsTagger.Controls
         {
             if (TagsSource == null) return;
 
-            var tag = Normalize(rawTag);
+            var tag = TagNormalizer.Normalize(rawTag ?? string.Empty);
             if (tag.Length == 0) return;
 
             if (TagsSource.Any(t => string.Equals(t.Trim(), tag, StringComparison.CurrentCultureIgnoreCase)))
@@ -76,18 +83,12 @@ namespace DocsTagger.Controls
             }
         }
 
-        private static string Normalize(string? tag)
+
+        private void AddButton_Click(object sender, RoutedEventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(tag)) return string.Empty;
-
-            var value = tag.Trim().TrimStart('#').Trim();
-
-            while (value.Contains("  ", StringComparison.Ordinal))
-            {
-                value = value.Replace("  ", " ", StringComparison.Ordinal);
-            }
-
-            return value;
+            AddTagsFromText(TagInput.Text);
+            TagInput.Text = string.Empty;
+            CloseSuggestions();
         }
 
         private void RemoveTag_Click(object sender, RoutedEventArgs e)
@@ -106,17 +107,12 @@ namespace DocsTagger.Controls
 
             AddTagsFromText(text);
             sender.Text = string.Empty;
-            sender.ItemsSource = null;
-            sender.IsSuggestionListOpen = false;
+            CloseSuggestions();
         }
 
         private void TagInput_SuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
         {
-            if (args.SelectedItem is string tag)
-            {
-                AddTag(tag);
-                sender.Text = string.Empty;
-            }
+            // Выбор коммитится в QuerySubmitted, чтобы поле не подменяло текст до коммита.
         }
 
         private void TagInput_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
@@ -130,20 +126,88 @@ namespace DocsTagger.Controls
             {
                 AddTagsFromText(text);
                 sender.Text = string.Empty;
-                sender.ItemsSource = null;
+                CloseSuggestions();
                 return;
             }
 
             if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
 
+            ShowSuggestions(text);
+        }
+
+        /// <summary>Открывает список подсказок для указанного запроса (пустой запрос — все известные теги).</summary>
+        public void ShowSuggestions(string? query)
+        {
+            var text = query ?? string.Empty;
             var suggestions = SuggestionProvider?.Invoke(text) ?? Array.Empty<string>();
 
             var list = suggestions
                 .Where(s => !string.Equals(s, text.Trim(), StringComparison.CurrentCultureIgnoreCase))
                 .ToList();
 
-            sender.ItemsSource = list;
-            sender.IsSuggestionListOpen = list.Count > 0;
+            TagInput.ItemsSource = list;
+            TagInput.IsSuggestionListOpen = list.Count > 0;
+        }
+
+        /// <summary>Закрывает список подсказок, не трогая введённый текст.</summary>
+        public void CloseSuggestions()
+        {
+            TagInput.IsSuggestionListOpen = false;
+        }
+
+        /// <summary>
+        /// true, если элемент находится внутри этого контрола (клик по полю или чипу)
+        /// либо внутри открытого выпадающего списка подсказок (его содержимое лежит в Popup
+        /// вне дерева страницы, поэтому такие клики нельзя считать «мимо списка»).
+        /// </summary>
+        public bool ContainsElement(object? element)
+        {
+            if (element is not DependencyObject source) return false;
+
+            return IsWithin(source, RootGrid) || IsWithinPopup(source);
+        }
+
+        private static bool IsWithinPopup(DependencyObject? source)
+        {
+            while (source != null)
+            {
+                if (source is Popup) return true;
+
+                source = VisualTreeHelper.GetParent(source);
+            }
+
+            return false;
+        }
+
+        private static bool IsWithin(DependencyObject? source, DependencyObject ancestor)
+        {
+            while (source != null)
+            {
+                if (ReferenceEquals(source, ancestor)) return true;
+
+                source = VisualTreeHelper.GetParent(source);
+            }
+
+            return false;
+        }
+
+        private void TagInput_GotFocus(object sender, RoutedEventArgs e)
+        {
+            // Клик по полю открывает список подсказок (при пустом запросе — все известные теги).
+            ShowSuggestions(TagInput.Text);
+        }
+
+        private void TagInput_PointerPressed(object sender, PointerRoutedEventArgs e)
+        {
+            ShowSuggestions(TagInput.Text);
+        }
+
+        private void RootGrid_PointerPressed(object sender, PointerRoutedEventArgs e)
+        {
+            // Клик внутри редактора мимо поля ввода (по чипам, по пустому месту) закрывает список.
+            if (IsWithin(e.OriginalSource as DependencyObject, TagInput)) return;
+
+            CloseSuggestions();
         }
     }
 }

@@ -1,4 +1,4 @@
-{
+﻿{
   "nav": {
     "documents": "Документы",
     "form": "Добавить запись",
@@ -6,25 +6,40 @@
     "settings": "Параметры"
   },
   "fields": {
-    "path": "Путь к файлу или папке (UNC)",
+    "path": "Ссылка, путь или текст",
     "name": "Наименование файла",
     "description": "Описание",
-    "tags": "Введите тег и нажмите Enter (можно несколько через запятую)",
+    "tags": "Введите тег или выберите подсказку (можно несколько через запятую)",
     "search": "Нечёткий поиск по тегам, наименованию и описанию"
   },
   "buttons": {
-    "save": "Сохранить"
+    "save": "Сохранить",
+    "saveAndNew": "Сохранить и добавить ещё",
+    "addTag": "Добавить"
   },
   "test": {
     "fileName": "Отчёт 2026.docx",
     "folderName": "Проекты 2026",
     "description": "Описание тестового файла",
-    "fileTags": "отчёты,План,",
-    "folderTags": "проекты,Важно,",
-    "expectedFolderTags": "Важно, проекты",
+    "buttonTag": "zapis Knopka",
+    "expectedButtonTag": "zapis_knopka",
+    "fileTags": "Отчёты,План,",
+    "folderTags": "Важно Сейчас,проекты,",
+    "expectedFolderTags": "важно_сейчас, проекты",
     "fuzzyQuery": "отчот",
     "foreignQuery": "инородныйзапрос",
     "expectedAction": "Создание",
-    "expectedFolderType": "тип: Папка"
+    "expectedFolderType": "тип: Папка",
+    "linkValue": "https://example.com/wiki",
+    "expectedLinkLabel": "Введена ссылка",
+    "textValue": "Иванов Иван Иванович, +7 999 000-00-00",
+    "textName": "Заметка о сотруднике",
+    "expectedTextLabel": "Произвольный текст",
+    "secondTextValue": "Петров Пётр Петрович, доб. 123",
+    "secondTextName": "Заметка о Петрове",
+    "expectedSaved": "Запись сохранена",
+    "savedWithDot": "Запись сохранена.",
+    "staleNotice": "Форма очищена",
+    "copiedNotice": "Значение скопировано в буфер обмена."
   }
 }

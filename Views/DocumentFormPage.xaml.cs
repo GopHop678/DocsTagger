@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading.Tasks;
 using DocsTagger.Infrastructure;
 using DocsTagger.Models;
@@ -7,6 +7,7 @@ using DocsTagger.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace DocsTagger.Views
@@ -14,22 +15,31 @@ namespace DocsTagger.Views
     /// <summary>Страница-форма создания и редактирования записи.</summary>
     public sealed partial class DocumentFormPage : Page
     {
-        private readonly IExplorerService _explorer;
+        private readonly ITargetOpener _opener;
         private bool _syncing;
 
         public DocumentFormPage()
         {
             ViewModel = App.Services.GetRequiredService<DocumentFormViewModel>();
-            _explorer = App.Services.GetRequiredService<IExplorerService>();
+            _opener = App.Services.GetRequiredService<ITargetOpener>();
 
             InitializeComponent();
             DataContext = ViewModel;
 
-            PathField.HeaderText = "Путь к файлу или папке (UNC)";
+            PathField.HeaderText = "Ссылка, путь или текст";
             PathField.PathChanged += OnPathFieldChanged;
 
             TagsControl.TagsSource = ViewModel.Tags;
             TagsControl.SuggestionProvider = query => ViewModel.SuggestTags(query);
+
+            // Клик в любом месте страницы мимо редактора тегов закрывает список подсказок:
+            // подписка с handledEventsToo=true, чтобы срабатывало и когда клик уже обработан
+            // другим элементом (например, полем ввода).
+            AddHandler(PointerPressedEvent, new PointerEventHandler(Page_PointerPressed), true);
+
+            // Все всплывающие уведомления скрываются автоматически через 5 секунд.
+            InfoBarAutoClose.Enable(PathWarningBar);
+            InfoBarAutoClose.Enable(StatusBar);
 
             Loaded += OnLoaded;
         }
@@ -49,16 +59,16 @@ namespace DocsTagger.Views
                 await ViewModel.StartNewAsync();
             }
 
-            SyncFromViewModel();
+            await SyncFromViewModelAsync();
         }
 
-        private void OnLoaded(object sender, RoutedEventArgs e)
+        private async void OnLoaded(object sender, RoutedEventArgs e)
         {
-            SyncFromViewModel();
+            await SyncFromViewModelAsync();
         }
 
         /// <summary>Переносит данные из ViewModel в поля формы.</summary>
-        private void SyncFromViewModel()
+        private async Task SyncFromViewModelAsync()
         {
             _syncing = true;
 
@@ -66,7 +76,7 @@ namespace DocsTagger.Views
             {
                 HeaderText.Text = ViewModel.HeaderText;
                 PathField.Path = ViewModel.Path;
-                PathField.IsFolder = ViewModel.IsFolder;
+
                 NameBox.Text = ViewModel.Name;
                 DescriptionBox.Text = ViewModel.Description;
                 CreatedAtText.Text = ViewModel.CreatedAtText;
@@ -74,14 +84,27 @@ namespace DocsTagger.Views
 
                 TargetBox.ItemsSource = ViewModel.TargetOptions;
                 TargetBox.SelectedIndex = ViewModel.TargetIndex;
-
-                PathWarningBar.Message = ViewModel.PathWarning;
-                PathWarningBar.IsOpen = ViewModel.HasPathWarning;
             }
             finally
             {
                 _syncing = false;
             }
+
+            await RefreshPathStatusAsync();
+        }
+
+        /// <summary>Пересчитывает вид значения и обновляет лейбл, тип объекта и предупреждение.</summary>
+        private async Task RefreshPathStatusAsync()
+        {
+            await ViewModel.UpdatePathInfoAsync();
+            ApplyPathStatus();
+        }
+
+        private void ApplyPathStatus()
+        {
+            PathField.StatusText = ViewModel.PathStatusText;
+            TypeText.Text = ViewModel.TypeText;
+            InfoBarAutoClose.Set(PathWarningBar, ViewModel.PathWarning, InfoBarSeverity.Warning, ViewModel.HasPathWarning);
         }
 
         /// <summary>Переносит данные из полей формы в ViewModel.</summary>
@@ -92,8 +115,8 @@ namespace DocsTagger.Views
             ViewModel.Description = DescriptionBox.Text ?? string.Empty;
             ViewModel.TargetIndex = TargetBox.SelectedIndex >= 0 ? TargetBox.SelectedIndex : 0;
 
-            // Тип «файл/папка» определяет ViewModel по файловой системе (PathDropField.IsFolder —
-            // только подсказка перетаскивания), поэтому здесь значение не перезаписываем.
+            // Тип «файл/папка/ссылка/текст» определяет ViewModel по содержимому поля
+            // (PathDropField.StatusText — только подпись о выбранном объекте), поэтому здесь значение не перезаписываем.
         }
 
         private async void OnPathFieldChanged(object? sender, EventArgs e)
@@ -102,16 +125,13 @@ namespace DocsTagger.Views
 
             ViewModel.Path = PathField.Path ?? string.Empty;
 
-            await ViewModel.UpdatePathInfoAsync();
+            await RefreshPathStatusAsync();
 
             _syncing = true;
 
             try
             {
                 NameBox.Text = ViewModel.Name;
-                TypeText.Text = ViewModel.TypeText;
-                PathWarningBar.Message = ViewModel.PathWarning;
-                PathWarningBar.IsOpen = ViewModel.HasPathWarning;
             }
             finally
             {
@@ -119,12 +139,20 @@ namespace DocsTagger.Views
             }
         }
 
+        /// <summary>Клик на странице мимо списка тегов закрывает выпадающий список подсказок.</summary>
+        private void Page_PointerPressed(object sender, PointerRoutedEventArgs e)
+        {
+            if (TagsControl.ContainsElement(e.OriginalSource)) return;
+
+            TagsControl.CloseSuggestions();
+        }
+
         private async void Save_Click(object sender, RoutedEventArgs e)
         {
             if (!await SaveAsync()) return;
 
-            SyncFromViewModel();
-            ShowStatus(ViewModel.StatusMessage, false);
+            Shell.SetStatus("Запись сохранена.", false);
+            Shell.Navigate("documents");
         }
 
         private async void SaveAndNew_Click(object sender, RoutedEventArgs e)
@@ -132,23 +160,29 @@ namespace DocsTagger.Views
             if (!await SaveAsync()) return;
 
             await ViewModel.StartNewAsync();
-            SyncFromViewModel();
-            ShowStatus("Запись сохранена. Форма очищена для новой записи.", false);
+            await SyncFromViewModelAsync();
+            ShowStatus("Запись сохранена.", false);
         }
 
-        private void OpenInExplorer_Click(object sender, RoutedEventArgs e)
+        private void Open_Click(object sender, RoutedEventArgs e)
         {
             SyncToViewModel();
 
             if (string.IsNullOrWhiteSpace(ViewModel.Path))
             {
-                ShowStatus("Путь не указан.", true);
+                ShowStatus("Значение не указано.", true);
                 return;
             }
 
-            if (!_explorer.Open(ViewModel.Path))
+            var result = _opener.Open(ViewModel.Path, ViewModel.Kind);
+
+            if (result.Outcome == OpenOutcome.CopiedText)
             {
-                ShowStatus($"Путь недоступен: {ViewModel.Path}", true);
+                ShowStatus("Значение скопировано в буфер обмена.", false);
+            }
+            else if (result.Outcome == OpenOutcome.Failed)
+            {
+                ShowStatus(result.Error ?? "Не удалось открыть значение.", true);
             }
         }
 
@@ -192,9 +226,7 @@ namespace DocsTagger.Views
 
         private void ShowStatus(string? message, bool isError)
         {
-            StatusBar.Message = message ?? string.Empty;
-            StatusBar.Severity = isError ? InfoBarSeverity.Error : InfoBarSeverity.Success;
-            StatusBar.IsOpen = true;
+            InfoBarAutoClose.Show(StatusBar, message, isError ? InfoBarSeverity.Error : InfoBarSeverity.Success);
         }
 
         private async Task<bool> ConfirmAsync(string title, string message, string primaryText)

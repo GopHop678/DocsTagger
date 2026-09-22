@@ -1,10 +1,12 @@
-using System;
+﻿using System;
 using System.IO;
+using System.Linq;
 using System.Text;
+using DocsTagger.Models;
 
 namespace DocsTagger.Services
 {
-    /// <summary>Нормализация путей, в том числе UNC.</summary>
+    /// <summary>Нормализация и классификация значений: пути, ссылки, произвольный текст.</summary>
     public sealed class PathService : IPathService
     {
         public string Normalize(string path)
@@ -46,11 +48,101 @@ namespace DocsTagger.Services
             return result;
         }
 
-        public string MakeKey(string path)
+        public string MakeKey(string value)
         {
-            return Normalize(path).ToUpperInvariant();
+            return NormalizeTarget(value).ToUpperInvariant();
         }
 
+
+        private static readonly string[] LinkSchemes = { "http://", "https://", "ftp://", "file://" };
+
+        /// <summary>Нормализация значения: ссылки не меняются, пути приводятся к каноническому виду.</summary>
+        public string NormalizeTarget(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+
+            var trimmed = value.Trim().Trim('"').Trim();
+            return IsLink(trimmed) ? trimmed : Normalize(trimmed);
+        }
+
+        /// <summary>Значение похоже на веб-ссылку или адрес сайта.</summary>
+        public bool IsLink(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return false;
+
+            var trimmed = value.Trim();
+
+            if (trimmed.StartsWith("www.", StringComparison.OrdinalIgnoreCase)) return true;
+
+            return LinkSchemes.Any(scheme => trimmed.StartsWith(scheme, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>Вид значения: файл, папка, ссылка или произвольный текст.</summary>
+        public TargetKind Classify(string value)
+        {
+            var candidate = NormalizeTarget(value);
+            if (candidate.Length == 0) return TargetKind.Text;
+            if (IsLink(candidate)) return TargetKind.Link;
+
+            var isDirectory = DirectoryExists(candidate);
+            var isFile = FileExists(candidate);
+
+            if (IsAbsolutePath(candidate))
+            {
+                if (isDirectory) return TargetKind.Folder;
+                if (isFile) return TargetKind.File;
+
+                return Path.EndsInDirectorySeparator(candidate) ? TargetKind.Folder : TargetKind.File;
+            }
+
+            if (isDirectory) return TargetKind.Folder;
+            if (isFile) return TargetKind.File;
+
+            return TargetKind.Text;
+        }
+
+        /// <summary>Наименование по умолчанию: последний сегмент пути или хост и путь ссылки.</summary>
+        public string GetSuggestedName(string value)
+        {
+            var candidate = NormalizeTarget(value);
+            if (candidate.Length == 0) return string.Empty;
+            if (!IsLink(candidate)) return GetName(candidate);
+
+            var uriText = candidate.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? "https://" + candidate : candidate;
+
+            if (!Uri.TryCreate(uriText, UriKind.Absolute, out var uri)) return candidate;
+
+            var path = uri.AbsolutePath.Trim('/');
+            return path.Length == 0 ? uri.Host : uri.Host + "/" + path;
+        }
+
+        private static bool DirectoryExists(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return false;
+
+            try
+            {
+                return Directory.Exists(path);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static bool FileExists(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return false;
+
+            try
+            {
+                return File.Exists(path);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
         public bool IsAbsolutePath(string path)
         {
             var value = Normalize(path);
@@ -72,12 +164,12 @@ namespace DocsTagger.Services
 
         public bool Exists(string path)
         {
-            var value = Normalize(path);
+            var value = NormalizeTarget(path);
             if (value.Length == 0) return false;
 
             try
             {
-                return Directory.Exists(value) || File.Exists(value);
+                return DirectoryExists(value) || FileExists(value);
             }
             catch (Exception)
             {
@@ -87,12 +179,12 @@ namespace DocsTagger.Services
 
         public bool IsDirectory(string path)
         {
-            var value = Normalize(path);
+            var value = NormalizeTarget(path);
             if (value.Length == 0) return false;
 
             try
             {
-                return Directory.Exists(value);
+                return DirectoryExists(value);
             }
             catch (Exception)
             {

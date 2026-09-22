@@ -1,6 +1,7 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using DocsTagger.Services;
 
 namespace DocsTagger.Models
 {
@@ -31,6 +32,9 @@ namespace DocsTagger.Models
 
         public bool IsFolder { get; set; }
 
+        /// <summary>Что хранит запись: файл, папка, ссылка или произвольный текст.</summary>
+        public TargetKind Kind { get; set; } = TargetKind.File;
+
         public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
         public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -54,18 +58,24 @@ namespace DocsTagger.Models
             _ => "Локальная"
         };
 
-        public string KindDisplay => IsFolder ? "Папка" : "Файл";
+        public string KindDisplay => Kind switch
+        {
+            TargetKind.Folder => "Папка",
+            TargetKind.Link => "Ссылка",
+            TargetKind.Text => "Текст",
+            _ => "Файл"
+        };
 
         public string CreatedAtDisplay => CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
 
         public string UpdatedAtDisplay => UpdatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
 
-        /// <summary>Сортировка тегов по алфавиту без учёта регистра.</summary>
+        /// <summary>Нормализация (нижний регистр, пробелы вместо «_») и сортировка тегов по алфавиту.</summary>
         public void SortTags()
         {
-            Tags = Tags.Where(t => !string.IsNullOrWhiteSpace(t))
-                       .Select(t => t.Trim())
-                       .Distinct(StringComparer.OrdinalIgnoreCase)
+            Tags = Tags.Select(TagNormalizer.Normalize)
+                       .Where(t => t.Length > 0)
+                       .Distinct(StringComparer.Ordinal)
                        .OrderBy(t => t, StringComparer.CurrentCultureIgnoreCase)
                        .ToList();
         }
@@ -82,6 +92,7 @@ namespace DocsTagger.Models
                 PathKey = PathKey,
                 Description = Description,
                 IsFolder = IsFolder,
+                Kind = Kind,
                 CreatedAt = CreatedAt,
                 UpdatedAt = UpdatedAt,
                 CreatedBy = CreatedBy,

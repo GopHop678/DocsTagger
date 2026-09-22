@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Page
     x:Class="DocsTagger.Views.DocumentFormPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -13,7 +13,7 @@
         <StackPanel MaxWidth="900" HorizontalAlignment="Left">
 
             <TextBlock x:Name="HeaderText" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="Путь можно вписать вручную или перетащить файл (папку) прямо в поле — путь берётся из свойств объекта."
+            <TextBlock Text="Укажите ссылку, путь к файлу или папке либо введите произвольный текст. Путь можно перетащить прямо в поле."
                        Style="{StaticResource FieldDescriptionStyle}" />
 
             <controls:PathDropField x:Name="PathField" Margin="0,12,0,0" />
@@ -54,7 +54,7 @@
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,16,0,0">
                 <Button Content="Сохранить" Style="{StaticResource AccentButtonStyle}" Click="Save_Click" CornerRadius="0" />
                 <Button Content="Сохранить и добавить ещё" Click="SaveAndNew_Click" CornerRadius="0" />
-                <Button x:Name="OpenButton" Content="Открыть в Проводнике" Click="OpenInExplorer_Click" CornerRadius="0" />
+                <Button x:Name="OpenButton" Content="Открыть" Click="Open_Click" CornerRadius="0" />
                 <Button Content="Отмена" Click="Cancel_Click" CornerRadius="0" />
             </StackPanel>
 

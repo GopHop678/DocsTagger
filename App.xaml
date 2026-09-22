@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Application
     x:Class="DocsTagger.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -10,7 +10,7 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
-            <infra:FolderGlyphConverter x:Key="FolderGlyphConverter" />
+            <infra:TargetKindGlyphConverter x:Key="TargetKindGlyphConverter" />
 
             <!-- Стиль Windows 10: квадратные углы вместо скруглений Windows 11 -->
             <CornerRadius x:Key="ControlCornerRadius">0</CornerRadius>

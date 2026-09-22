@@ -3,6 +3,23 @@
 Настольное приложение (Windows 10/11, WinUI 3) для ведения каталога документов:
 связка «путь к файлу (UNC) + описание + теги + дата создания» с нечётким поиском и журналом аудита.
 
+## Изменения v2
+
+- Значение записи: ссылка (https://...), путь (UNC) или текст — вид определяется автоматически.
+- Теги: нижний регистр, пробелы → подчёркивания (Важно Сейчас → важно_сейчас); база мигрирует автоматически (user_version = 2).
+- Щелчок по строке таблицы: файл/папка/ссылка открываются, текст копируется в буфер обмена.
+
+## Изменения v3
+
+- Все всплывающие уведомления (InfoBar) скрываются автоматически через 5 секунд
+  (`Infrastructure/InfoBarAutoClose`); постоянные предупреждения о состоянии не «продлеваются» фоновым обновлением.
+- При копировании значения-текста в буфер обмена уведомление выводится с заглавной буквы.
+- Подпись о выбранном объекте под полем значения обновляется на любое изменение поля (не остаётся устаревшей).
+- Список подсказок тегов открывается по щелчку на поле и при получении фокуса, закрывается при щелчке мимо него.
+- На странице создания убраны упоминания «клик через кнопки» и «ФИО, телефон».
+- «Сохранить и добавить ещё» оставляет только сообщение «Запись сохранена.» (без «Форма очищена...»).
+
+
 ## Возможности
 
 | Раздел | Что делает |
@@ -104,9 +121,9 @@ DocsTagger/
 ├─ Models/                      DocumentRecord, AuditEntry, AppSettings, DocumentSource, SearchMode
 ├─ Services/                    DocumentStore (объединение двух баз), SqliteDocumentRepository, SqliteSchema,
 │                               SqliteConnectionFactory, LevenshteinSearchService, PathService,
-│                               ExplorerService, JsonSettingsService, FileLogger, AppPaths, UserContext
-├─ Infrastructure/              Shell (навигация), ThemeHelper, Converters, NativeMethods
-├─ Tests/DocsTagger.Tests/      xUnit-тесты ядра (46 тестов)
+│                               ShellOpenService, ClipboardService, TagNormalizer, JsonSettingsService, FileLogger, AppPaths, UserContext
+├─ Infrastructure/              Shell (навигация), InfoBarAutoClose, ThemeHelper, Converters, NativeMethods
+├─ Tests/DocsTagger.Tests/      xUnit-тесты ядра (65 тестов)
 └─ tools/                       make-icon.ps1, ui-smoke.ps1, ui-e2e.ps1 (+ ui-e2e.json)
 ```
 
@@ -149,6 +166,9 @@ powershell -ExecutionPolicy Bypass -File tools\ui-e2e.ps1 -Exe "bin\Release\net8
 8. Теги всегда по алфавиту; «Важно» и «важно» не создают дубль.
 9. В журнале видны создание, изменение (с diff) и удаление записей, а также изменения настроек.
 10. Тема System/Light/Dark применяется сразу; список выглядит как Проводник Windows 10.
+11. После сохранения уведомление «Запись сохранена.» исчезает само через 5 секунд.
+12. Щелчок по полю тегов открывает список подсказок; щелчок мимо списка его закрывает.
+13. Подпись под полем значения меняется сразу при вводе («Ссылка», «Папка», «Файл», «Текст»).
 
 ## Ограничения и известные особенности
 
@@ -161,3 +181,4 @@ powershell -ExecutionPolicy Bypass -File tools\ui-e2e.ps1 -Exe "bin\Release\net8
 - `Package.appxmanifest` и ресурсы MSIX из шаблона оставлены без изменений и в unpackaged-режиме не используются.
 - Публикация «самодостаточна» по Windows App SDK, но требует установленного .NET 8 Runtime на клиентах
   (сборка ~170 МБ, так как Windows App SDK кладётся рядом с exe).
+

@@ -1,4 +1,4 @@
-using DocsTagger.Services;
+﻿using DocsTagger.Services;
 using Microsoft.UI.Xaml;
 
 namespace DocsTagger.Infrastructure
@@ -7,6 +7,21 @@ namespace DocsTagger.Infrastructure
     public static class Shell
     {
         public static MainWindow? Window { get; internal set; }
+
+        /// <summary>тложенное сообщение для показа на следующей странице.</summary>
+        public static string? PendingMessage { get; private set; }
+        public static bool PendingIsError { get; private set; }
+
+        public static void SetStatus(string message, bool isError)
+        {
+            PendingMessage = message;
+            PendingIsError = isError;
+        }
+
+        public static void ClearStatus()
+        {
+            PendingMessage = null;
+        }
 
         public static void Navigate(string tag, object? parameter = null)
         {

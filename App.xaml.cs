@@ -41,7 +41,8 @@ namespace DocsTagger
             services.AddSingleton<ISettingsService, JsonSettingsService>();
             services.AddSingleton<IPathService, PathService>();
             services.AddSingleton<ISearchService, LevenshteinSearchService>();
-            services.AddSingleton<IExplorerService, ExplorerService>();
+            services.AddSingleton<IClipboardService, ClipboardService>();
+            services.AddSingleton<ITargetOpener, ShellOpenService>();
             services.AddSingleton<DocumentStore>();
 
             services.AddTransient<DocumentsViewModel>();

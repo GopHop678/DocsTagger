@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -15,7 +15,7 @@ namespace DocsTagger.ViewModels
         private readonly DocumentStore _store;
         private readonly ISearchService _search;
         private readonly ISettingsService _settings;
-        private readonly IExplorerService _explorer;
+        private readonly ITargetOpener _opener;
         private readonly ILog _log;
 
         private List<DocumentRecord> _all = new();
@@ -24,13 +24,13 @@ namespace DocsTagger.ViewModels
             DocumentStore store,
             ISearchService search,
             ISettingsService settings,
-            IExplorerService explorer,
+            ITargetOpener opener,
             ILog log)
         {
             _store = store;
             _search = search;
             _settings = settings;
-            _explorer = explorer;
+            _opener = opener;
             _log = log;
 
             MaxDistance = settings.Current.LevenshteinDistance;
@@ -161,13 +161,20 @@ namespace DocsTagger.ViewModels
                 : records.OrderByDescending(key).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase);
         }
 
-        /// <summary>Открывает запись в Проводнике. false — путь недоступен.</summary>
-        public bool OpenInExplorer(DocumentRecord record)
+        /// <summary>ткрывает значение записи: файл, папка, ссылка или текст.</summary>
+        public OpenResult Open(DocumentRecord record)
         {
-            var opened = _explorer.Open(record.UncPath);
+            var result = _opener.Open(record.UncPath, record.Kind);
 
-            _store.WriteAudit(AuditEntry.ActionOpen, record.UncPath, opened ? "Открыто в Проводнике" : "Путь недоступен");
-            return opened;
+            _store.WriteAudit(AuditEntry.ActionOpen, record.UncPath, result.Outcome switch
+            {
+                OpenOutcome.Opened => "Открыто",
+                OpenOutcome.CopiedText => "Скопировано в буфер обмена",
+                OpenOutcome.NothingToOpen => "Нечего открывать",
+                _ => "Ошибка: " + (result.Error ?? string.Empty)
+            });
+
+            return result;
         }
 
         /// <summary>Удаляет запись из базы (файл на диске не трогаем).</summary>

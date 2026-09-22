@@ -10,6 +10,11 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
+Add-Type -Namespace Native -Name Mouse -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr hWnd);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, System.UIntPtr extra);
+'@
 
 $cfg = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'ui-e2e.json') | ConvertFrom-Json
 $report = Join-Path $env:TEMP 'uie2e.txt'
@@ -130,6 +135,9 @@ Nav $cfg.nav.form | Out-Null
 Set-Field $cfg.fields.path $filePath | Out-Null
 Set-Field $cfg.fields.description $cfg.test.description | Out-Null
 Set-Field $cfg.fields.tags $cfg.test.fileTags | Out-Null
+Set-Field $cfg.fields.tags $cfg.test.buttonTag | Out-Null
+Click-Element (Find-ByName $cfg.buttons.addTag) | Out-Null
+Check 'add-button tag chip' (Contains $cfg.test.expectedButtonTag) 'chip not found'
 
 $autoName = Get-Field $cfg.fields.name
 Check 'auto name from path' ($autoName -eq $cfg.test.fileName) "got '$autoName'"
@@ -138,6 +146,10 @@ Click-Element (Find-ByName $cfg.buttons.save) | Out-Null
 Start-Sleep -Seconds 3
 Dump-Tree (Join-Path $env:TEMP 'e2e-form-file.txt')
 Check 'file record saved' (Contains 'Запись сохранена') 'status message not found'
+
+# --- notification auto-close (5 s) -----------------------------------------
+Start-Sleep -Seconds 7
+Check 'notification auto-closes in 5s' (-not (Contains 'Запись сохранена')) 'status message still visible'
 
 # --- create folder record --------------------------------------------------
 Nav $cfg.nav.documents | Out-Null
@@ -181,6 +193,24 @@ Check 'folder detected as folder' (Contains $cfg.test.expectedFolderType) 'folde
 Nav $cfg.nav.settings | Out-Null
 Start-Sleep -Seconds 2
 Check 'settings shows N threshold' (Contains 'Расстояние Левенштейна (N)') 'N field not found'
+
+# --- value label, arbitrary text record, auto-hiding notification ----------
+Nav $cfg.nav.form | Out-Null
+Set-Field $cfg.fields.path $cfg.test.linkValue | Out-Null
+Set-Field $cfg.fields.name $cfg.test.textName | Out-Null
+Check 'link label shown' (Contains $cfg.test.expectedLinkLabel) "label '$($cfg.test.expectedLinkLabel)' not found"
+
+Set-Field $cfg.fields.path $cfg.test.textValue | Out-Null
+Check 'text label shown' (Contains $cfg.test.expectedTextLabel) "label '$($cfg.test.expectedTextLabel)' not found"
+
+Set-Field $cfg.fields.name $cfg.test.textName | Out-Null
+Click-Element (Find-ByName $cfg.buttons.save) | Out-Null
+Start-Sleep -Seconds 2
+Dump-Tree (Join-Path $env:TEMP 'e2e-form-text.txt')
+Check 'text record saved' (Contains $cfg.test.expectedSaved) 'status message not found'
+
+Start-Sleep -Seconds 6
+Check 'notification auto-closed after 5s' (-not (Contains $cfg.test.expectedSaved)) 'notification is still visible'
 
 # --- finish ----------------------------------------------------------------
 $results.Add('')

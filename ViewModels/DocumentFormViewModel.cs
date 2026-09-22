@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -58,7 +58,7 @@ namespace DocsTagger.ViewModels
         private string _description = string.Empty;
 
         [ObservableProperty]
-        private bool _isFolder;
+        private TargetKind _kind = TargetKind.File;
 
         [ObservableProperty]
         private string _typeText = "Файл";
@@ -71,6 +71,9 @@ namespace DocsTagger.ViewModels
 
         [ObservableProperty]
         private bool _isEditing;
+
+        [ObservableProperty]
+        private string _pathStatusText = string.Empty;
 
         [ObservableProperty]
         private string _pathWarning = string.Empty;
@@ -108,8 +111,8 @@ namespace DocsTagger.ViewModels
             Path = string.Empty;
             Name = string.Empty;
             Description = string.Empty;
-            IsFolder = false;
-            TypeText = "Файл";
+            Kind = TargetKind.File;
+                TypeText = "Не задано";
             Tags.Clear();
 
             _createdAt = DateTimeOffset.UtcNow;
@@ -132,8 +135,8 @@ namespace DocsTagger.ViewModels
             Path = record.UncPath;
             Name = record.Name;
             Description = record.Description;
-            IsFolder = record.IsFolder;
-            TypeText = record.IsFolder ? "Папка" : "Файл";
+            Kind = record.Kind;
+            TypeText = record.KindDisplay;
             _createdAt = record.CreatedAt;
             CreatedAtText = record.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
 
@@ -159,36 +162,53 @@ namespace DocsTagger.ViewModels
         {
             if (!IsEditing)
             {
-                Name = _paths.GetName(value);
+                Name = _paths.GetSuggestedName(value);
             }
+
+            // Лейбл о выбранном объекте и тип сбрасываются на каждое изменение поля:
+            // пока вид значения не пересчитан, показываем подсказку, а не старый текст.
+            PathStatusText = string.Empty;
+            TypeText = string.IsNullOrWhiteSpace(value) ? "Не задано" : "Определяется…";
 
             _ = UpdatePathInfoAsync();
         }
 
-        /// <summary>Проверяет доступность пути (в фоне) и определяет тип «файл/папка».</summary>
+        /// <summary>Определяет вид значения и доступность пути (в фоне).</summary>
         public async Task UpdatePathInfoAsync()
         {
             var value = Path;
 
             if (string.IsNullOrWhiteSpace(value))
             {
+                Kind = TargetKind.Text;
+                TypeText = "Не задано";
+                PathStatusText = string.Empty;
                 HasPathWarning = false;
                 PathWarning = string.Empty;
                 return;
             }
 
-            var exists = await Task.Run(() => _paths.Exists(value));
-            var isDirectory = exists && await Task.Run(() => _paths.IsDirectory(value));
+            var kind = await Task.Run(() => _paths.Classify(value));
 
             if (!string.Equals(value, Path, StringComparison.Ordinal))
             {
                 return;
             }
 
-            IsFolder = isDirectory;
-            TypeText = isDirectory ? "Папка" : "Файл";
+            Kind = kind;
+            TypeText = kind switch
+            {
+                TargetKind.Folder => "Папка",
+                TargetKind.Link => "Ссылка",
+                TargetKind.Text => "Текст",
+                _ => "Файл"
+            };
 
-            if (!exists)
+            PathStatusText = DescribeKind(value, kind);
+
+            var missing = kind is TargetKind.File or TargetKind.Folder && !await Task.Run(() => _paths.Exists(value));
+
+            if (missing)
             {
                 HasPathWarning = true;
                 PathWarning = "Путь недоступен: проверьте доступ к шаре или расположение файла. Сохранить всё равно можно.";
@@ -198,6 +218,20 @@ namespace DocsTagger.ViewModels
                 HasPathWarning = false;
                 PathWarning = string.Empty;
             }
+        }
+
+        /// <summary>Текст лейбла о текущем значении поля — пересчитывается при каждом изменении.</summary>
+        private string DescribeKind(string value, TargetKind kind)
+        {
+            var name = _paths.GetSuggestedName(value);
+
+            return kind switch
+            {
+                TargetKind.Folder => name.Length > 0 ? $"Выбрана папка: {name}" : "Выбрана папка.",
+                TargetKind.Link => name.Length > 0 ? $"Введена ссылка: {name}" : "Введена ссылка.",
+                TargetKind.Text => "Произвольный текст: будет сохранён как есть.",
+                _ => name.Length > 0 ? $"Выбран файл: {name}" : "Введён путь к файлу."
+            };
         }
 
         /// <summary>Автодополнение тегов (нечёткое, с текущим порогом N).</summary>
@@ -222,13 +256,7 @@ namespace DocsTagger.ViewModels
         {
             if (string.IsNullOrWhiteSpace(Path))
             {
-                message = "Укажите путь к файлу или папке (или перетащите его в поле).";
-                return false;
-            }
-
-            if (!_paths.IsAbsolutePath(Path))
-            {
-                message = "Путь должен быть абсолютным: \\\\server\\share\\... или C:\\...";
+                message = "Укажите значение: ссылку, путь или произвольный текст.";
                 return false;
             }
 
@@ -304,10 +332,11 @@ namespace DocsTagger.ViewModels
             var record = _editing?.Clone() ?? new DocumentRecord();
 
             record.Name = Name.Trim();
-            record.UncPath = _paths.Normalize(Path);
+            record.UncPath = _paths.NormalizeTarget(Path);
             record.PathKey = _paths.MakeKey(record.UncPath);
             record.Description = (Description ?? string.Empty).Trim();
-            record.IsFolder = IsFolder;
+            record.Kind = Kind;
+            record.IsFolder = Kind == TargetKind.Folder;
             record.CreatedAt = _createdAt;
             record.Tags = Tags.ToList();
             record.SortTags();

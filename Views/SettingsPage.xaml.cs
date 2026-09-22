@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DocsTagger.Infrastructure;
 using DocsTagger.Services;
 using DocsTagger.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +21,11 @@ namespace DocsTagger.Views
             InitializeComponent();
 
             DataContext = ViewModel;
+
+            // Все всплывающие уведомления скрываются автоматически через 5 секунд.
+            InfoBarAutoClose.Enable(SharedStatusBar);
+            InfoBarAutoClose.Enable(StatusBar);
+
             Loaded += OnLoaded;
         }
 
@@ -72,9 +78,8 @@ namespace DocsTagger.Views
             {
                 await ViewModel.CheckSharedAsync();
 
-                SharedStatusBar.Message = ViewModel.SharedStatus;
-                SharedStatusBar.Severity = ViewModel.SharedStatusIsError ? InfoBarSeverity.Error : InfoBarSeverity.Success;
-                SharedStatusBar.IsOpen = true;
+                InfoBarAutoClose.Show(SharedStatusBar, ViewModel.SharedStatus,
+                    ViewModel.SharedStatusIsError ? InfoBarSeverity.Error : InfoBarSeverity.Success);
             }
             finally
             {
@@ -91,9 +96,8 @@ namespace DocsTagger.Views
             {
                 await ViewModel.SaveAsync();
 
-                StatusBar.Message = ViewModel.StatusMessage;
-                StatusBar.Severity = ViewModel.StatusIsError ? InfoBarSeverity.Error : InfoBarSeverity.Success;
-                StatusBar.IsOpen = true;
+                InfoBarAutoClose.Show(StatusBar, ViewModel.StatusMessage,
+                    ViewModel.StatusIsError ? InfoBarSeverity.Error : InfoBarSeverity.Success);
             }
             finally
             {

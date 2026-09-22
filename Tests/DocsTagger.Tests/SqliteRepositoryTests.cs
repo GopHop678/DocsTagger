@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using DocsTagger.Models;
@@ -15,7 +15,7 @@ namespace DocsTagger.Tests
         private readonly FakeUserContext _user = new();
 
         private SqliteDocumentRepository CreateRepository() =>
-            new(_paths.DatabasePath, DocumentSource.Local, _log, _user);
+            new(_paths.DatabasePath, DocumentSource.Local, _log, _user, new PathService());
 
         private static DocumentRecord NewRecord(string name, string path, params string[] tags)
         {
@@ -48,14 +48,14 @@ namespace DocsTagger.Tests
         public void Upsert_And_GetAll_RoundTripsRecordWithSortedTags()
         {
             var repository = CreateRepository();
-            var record = NewRecord("Отчёт 2026.docx", @"C:\Docs\Отчёт 2026.docx", "проекты", "Важно", "отчёты");
+            var record = NewRecord("Отчёт 2026.docx", @"C:\Docs\Отчёт 2026.docx", "проекты", "важно", "отчёты");
 
             repository.Upsert(record, true);
 
             var loaded = Assert.Single(repository.GetAll());
             Assert.Equal("Отчёт 2026.docx", loaded.Name);
             Assert.Equal("тестовое описание", loaded.Description);
-            Assert.Equal(new[] { "Важно", "отчёты", "проекты" }, loaded.Tags.ToArray());
+            Assert.Equal(new[] { "важно", "отчёты", "проекты" }, loaded.Tags.ToArray());
             Assert.Equal(DocumentSource.Local, loaded.Source);
             Assert.Equal("TEST\\user", loaded.CreatedBy);
         }

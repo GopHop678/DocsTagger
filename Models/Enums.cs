@@ -1,4 +1,4 @@
-namespace DocsTagger.Models
+﻿namespace DocsTagger.Models
 {
     /// <summary>Где хранится запись.</summary>
     public enum DocumentSource
@@ -21,5 +21,14 @@ namespace DocsTagger.Models
 
         /// <summary>Точное вхождение подстроки (без опечаток).</summary>
         Exact
+    }
+
+    /// <summary>Что хранит запись: файл, папка, веб-ссылка или произвольный текст.</summary>
+    public enum TargetKind
+    {
+        File,
+        Folder,
+        Link,
+        Text
     }
 }

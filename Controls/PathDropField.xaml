@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <UserControl
     x:Class="DocsTagger.Controls.PathDropField"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -16,9 +16,15 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" ColumnSpacing="8">
+        <TextBlock x:Name="HeaderLabel"
+                   AutomationProperties.AccessibilityView="Raw"
+                   Grid.Row="0"
+                   Style="{StaticResource FieldDescriptionStyle}" />
+
+        <Grid Grid.Row="1" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -26,17 +32,19 @@
             </Grid.ColumnDefinitions>
 
             <TextBox x:Name="PathBox"
+                     AutomationProperties.Name="Ссылка, путь или текст"
                      Grid.Column="0"
                      CornerRadius="0"
-                     PlaceholderText="\\server\share\Документы\файл.docx — введите путь или перетащите файл"
+                     VerticalAlignment="Center"
+                     PlaceholderText="Ссылка, путь к файлу или папке либо произвольный текст"
                      TextChanged="PathBox_TextChanged" />
 
-            <Button x:Name="BrowseFileButton" Grid.Column="1" Content="Файл…" Click="BrowseFile_Click" CornerRadius="0" />
-            <Button x:Name="BrowseFolderButton" Grid.Column="2" Content="Папка…" Click="BrowseFolder_Click" CornerRadius="0" />
+            <Button x:Name="BrowseFileButton" Grid.Column="1" Content="Файл…" Click="BrowseFile_Click" CornerRadius="0" VerticalAlignment="Center" />
+            <Button x:Name="BrowseFolderButton" Grid.Column="2" Content="Папка…" Click="BrowseFolder_Click" CornerRadius="0" VerticalAlignment="Center" />
         </Grid>
 
         <Border x:Name="DropHint"
-                Grid.Row="1"
+                Grid.Row="2"
                 Margin="0,6,0,0"
                 Padding="10,8"
                 CornerRadius="0"
@@ -46,10 +54,11 @@
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <FontIcon Glyph="&#xE7C3;" FontSize="14" VerticalAlignment="Center" />
                 <TextBlock x:Name="DropHintText"
-                           Text="Перетащите сюда файл или папку из Проводника — путь подставится автоматически."
+                           Text="Перетащите файл или папку из Проводника либо вставьте ссылку, путь или текст."
                            Style="{StaticResource FieldDescriptionStyle}"
                            VerticalAlignment="Center" />
             </StackPanel>
         </Border>
     </Grid>
 </UserControl>
+

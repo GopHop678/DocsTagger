@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using DocsTagger.Models;
@@ -53,7 +53,7 @@ namespace DocsTagger.Services
         }
 
         public IDocumentRepository Local =>
-            _local ??= new SqliteDocumentRepository(_appPaths.DatabasePath, DocumentSource.Local, _log, _user);
+            _local ??= new SqliteDocumentRepository(_appPaths.DatabasePath, DocumentSource.Local, _log, _user, _pathService);
 
         public bool SharedEnabled =>
             _settings.Current.UseSharedDatabase &&
@@ -75,7 +75,7 @@ namespace DocsTagger.Services
                     var path = _settings.Current.SharedDatabasePath;
                     if (_shared == null || !string.Equals(_sharedPath, path, StringComparison.OrdinalIgnoreCase))
                     {
-                        _shared = new SqliteDocumentRepository(path, DocumentSource.Shared, _log, _user);
+                        _shared = new SqliteDocumentRepository(path, DocumentSource.Shared, _log, _user, _pathService);
                         _sharedPath = path;
                     }
 
@@ -310,7 +310,7 @@ namespace DocsTagger.Services
                 return false;
             }
 
-            var repository = new SqliteDocumentRepository(databasePath, DocumentSource.Shared, _log, _user);
+            var repository = new SqliteDocumentRepository(databasePath, DocumentSource.Shared, _log, _user, _pathService);
             return repository.TryCheckAvailability(out error);
         }
 
@@ -376,7 +376,7 @@ namespace DocsTagger.Services
                     () =>
                     {
                         using var connection = SqliteConnectionFactory.Open(repository.DatabasePath);
-                        SqliteSchema.Ensure(connection);
+                        SqliteSchema.Ensure(connection, _pathService, _log);
                         using var transaction = connection.BeginTransaction();
 
                         SqliteConnectionFactory.Execute(

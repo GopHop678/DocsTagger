@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
@@ -11,13 +11,13 @@ namespace DocsTagger.Services
     public sealed partial class SqliteDocumentRepository
     {
         private const string InsertDocument = @"
-INSERT INTO documents(id, name, unc_path, path_key, description, is_folder, created_at, updated_at, created_by, updated_by)
-VALUES($id, $name, $path, $key, $desc, $folder, $created, $updated, $cby, $uby);";
+INSERT INTO documents(id, name, unc_path, path_key, description, is_folder, target_kind, created_at, updated_at, created_by, updated_by)
+VALUES($id, $name, $path, $key, $desc, $folder, $kind, $created, $updated, $cby, $uby);";
 
         private const string UpdateDocument = @"
 UPDATE documents
 SET name = $name, unc_path = $path, path_key = $key, description = $desc,
-    is_folder = $folder, updated_at = $updated, updated_by = $uby
+    is_folder = $folder, target_kind = $kind, updated_at = $updated, updated_by = $uby
 WHERE id = $id;";
 
         public void Upsert(DocumentRecord record, bool isNew)
@@ -33,7 +33,7 @@ WHERE id = $id;";
                 () =>
                 {
                     using var connection = SqliteConnectionFactory.Open(DatabasePath);
-                    SqliteSchema.Ensure(connection);
+                    SqliteSchema.Ensure(connection, _paths, _log);
                     using var transaction = connection.BeginTransaction();
 
                     var snapshot = ReadSnapshot(connection, transaction, record.Id);
@@ -53,6 +53,7 @@ WHERE id = $id;";
                                 ("$key", pathKey),
                                 ("$desc", record.Description ?? string.Empty),
                                 ("$folder", record.IsFolder ? 1 : 0),
+                                ("$kind", ToStorageValue(record.Kind)),
                                 ("$created", ToIso(record.CreatedAt)),
                                 ("$updated", ToIso(now)),
                                 ("$cby", string.IsNullOrWhiteSpace(record.CreatedBy) ? _user.UserName : record.CreatedBy),
@@ -70,6 +71,7 @@ WHERE id = $id;";
                                 ("$key", pathKey),
                                 ("$desc", record.Description ?? string.Empty),
                                 ("$folder", record.IsFolder ? 1 : 0),
+                                ("$kind", ToStorageValue(record.Kind)),
                                 ("$updated", ToIso(now)),
                                 ("$uby", _user.UserName));
                         }
@@ -137,7 +139,7 @@ WHERE id = $id;";
                 () =>
                 {
                     using var connection = SqliteConnectionFactory.Open(DatabasePath);
-                    SqliteSchema.Ensure(connection);
+                    SqliteSchema.Ensure(connection, _paths, _log);
                     using var transaction = connection.BeginTransaction();
 
                     var snapshot = ReadSnapshot(connection, transaction, record.Id);
@@ -174,7 +176,7 @@ WHERE id = $id;";
                 () =>
                 {
                     using var connection = SqliteConnectionFactory.Open(DatabasePath);
-                    SqliteSchema.Ensure(connection);
+                    SqliteSchema.Ensure(connection, _paths, _log);
 
                     var entries = new List<AuditEntry>();
                     using var command = connection.CreateCommand();
@@ -214,7 +216,7 @@ LIMIT $limit;";
                 () =>
                 {
                     using var connection = SqliteConnectionFactory.Open(DatabasePath);
-                    SqliteSchema.Ensure(connection);
+                    SqliteSchema.Ensure(connection, _paths, _log);
                     using var transaction = connection.BeginTransaction();
                     InsertAudit(connection, transaction, AuditEntry.ActionSettings, string.Empty, string.Empty, detailsJson);
                     transaction.Commit();
