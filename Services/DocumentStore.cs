@@ -244,6 +244,45 @@ namespace DocsTagger.Services
             _log.Info($"Запись сохранена: {record.UncPath} (источник: {target})");
         }
 
+        /// <summary>
+        /// Обновляет существующую запись данными формы и объединяет теги.
+        /// Сохраняет строго по выбору пользователя (target); идентификаторы существующей записи
+        /// переносятся в новую версию, поэтому UPDATE идёт по своей строке, а не INSERT.
+        /// </summary>
+        public DocumentRecord MergeIntoExisting(DocumentRecord existing, DocumentRecord incoming, DocumentSource target)
+        {
+            if (existing == null) throw new ArgumentNullException(nameof(existing));
+            if (incoming == null) throw new ArgumentNullException(nameof(incoming));
+
+            var record = incoming.Clone();
+
+            // «Привязка» к существующей строке: иначе INSERT упал бы на уникальном индексе пути.
+            // Репозиторий заполняет Id записи своей базы, а LocalId/SharedId — только при объединении чтения.
+            record.Id = existing.Id;
+            record.LocalId = existing.LocalId ?? (existing.Source == DocumentSource.Local ? existing.Id : null);
+            record.SharedId = existing.SharedId ?? (existing.Source == DocumentSource.Shared ? existing.Id : null);
+
+            // Объединение не «омолаживает» запись: дата создания — самая ранняя из известных.
+            if (existing.CreatedAt < record.CreatedAt)
+            {
+                record.CreatedAt = existing.CreatedAt;
+            }
+
+            record.CreatedBy = string.IsNullOrWhiteSpace(existing.CreatedBy) ? record.CreatedBy : existing.CreatedBy;
+
+            if (string.IsNullOrWhiteSpace(record.Name))
+            {
+                record.Name = existing.Name;
+            }
+
+            record.Tags = existing.Tags.Concat(incoming.Tags).ToList();
+            record.SortTags();
+            record.Source = target;
+
+            Save(record, target);
+            return record;
+        }
+
         /// <summary>Удаляет запись из выбранных баз.</summary>
         public void Delete(DocumentRecord record, DocumentSource target)
         {

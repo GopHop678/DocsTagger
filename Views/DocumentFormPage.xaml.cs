@@ -149,19 +149,21 @@ namespace DocsTagger.Views
 
         private async void Save_Click(object sender, RoutedEventArgs e)
         {
-            if (!await SaveAsync()) return;
+            var status = await SaveAsync();
+            if (status == null) return;
 
-            Shell.SetStatus("Запись сохранена.", false);
+            Shell.SetStatus(status, false);
             Shell.Navigate("documents");
         }
 
         private async void SaveAndNew_Click(object sender, RoutedEventArgs e)
         {
-            if (!await SaveAsync()) return;
+            var status = await SaveAsync();
+            if (status == null) return;
 
             await ViewModel.StartNewAsync();
             await SyncFromViewModelAsync();
-            ShowStatus("Запись сохранена.", false);
+            ShowStatus(status, false);
         }
 
         private void Open_Click(object sender, RoutedEventArgs e)
@@ -191,26 +193,41 @@ namespace DocsTagger.Views
             Shell.Navigate("documents");
         }
 
-        private async Task<bool> SaveAsync()
+        /// <summary>
+        /// Сохраняет форму. Возвращает текст статуса либо null, если сохранение не выполнено.
+        /// Если значение уже есть в базе, предлагается обновить запись с объединением тегов.
+        /// </summary>
+        private async Task<string?> SaveAsync()
         {
             SyncToViewModel();
 
             if (!ViewModel.Validate(out var validationMessage))
             {
                 ShowStatus(validationMessage, true);
-                return false;
+                return null;
             }
 
             var duplicate = await ViewModel.FindDuplicateAsync();
+
             if (duplicate != null)
             {
                 var proceed = await ConfirmAsync(
-                    "Запись с таким путём уже есть",
-                    $"Путь «{duplicate.UncPath}» уже сохранён ({duplicate.SourceDisplay}). " +
-                    "Продолжить и создать запись только там, где её ещё нет?",
-                    "Продолжить");
+                    "Такое значение уже есть в базе",
+                    $"Значение «{duplicate.UncPath}» уже сохранено ({duplicate.SourceDisplay}). " +
+                    "Обновить запись и объединить теги?",
+                    "Обновить и объединить теги");
 
-                if (!proceed) return false;
+                if (!proceed) return null;
+
+                var (merged, mergeError) = await ViewModel.SaveMergingIntoAsync(duplicate);
+
+                if (!merged)
+                {
+                    ShowStatus(mergeError ?? "Не удалось объединить теги.", true);
+                    return null;
+                }
+
+                return "Запись сохранена. Теги объединены с существующей записью.";
             }
 
             var (ok, error) = await ViewModel.SaveAsync();
@@ -218,10 +235,10 @@ namespace DocsTagger.Views
             if (!ok)
             {
                 ShowStatus(error ?? "Не удалось сохранить запись.", true);
-                return false;
+                return null;
             }
 
-            return true;
+            return "Запись сохранена.";
         }
 
         private void ShowStatus(string? message, bool isError)

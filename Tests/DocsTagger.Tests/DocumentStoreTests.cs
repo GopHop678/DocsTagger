@@ -180,6 +180,110 @@ namespace DocsTagger.Tests
             Assert.False(string.IsNullOrWhiteSpace(snapshot.SharedError));
         }
 
+        [Fact]
+        public void MergeIntoExisting_UpdatesFieldsAndUnionsTags()
+        {
+            var store = CreateStore();
+            store.Save(NewRecord("Отчёт.docx", @"C:\Docs\Отчёт.docx", "отчёты"), DocumentSource.Local);
+
+            var existing = store.FindByPath(@"C:\Docs\Отчёт.docx")!;
+            var incoming = NewRecord("Годовой отчёт.docx", @"C:\Docs\Отчёт.docx", "важное", "ОТЧЁТЫ");
+            incoming.Description = "Обновлённое описание";
+
+            var merged = store.MergeIntoExisting(existing, incoming, DocumentSource.Local);
+
+            Assert.Equal("Годовой отчёт.docx", merged.Name);
+            Assert.Equal(new[] { "важное", "отчёты" }, merged.Tags.ToArray());
+
+            var reloaded = Assert.Single(store.Load().Records);
+            Assert.Equal("Годовой отчёт.docx", reloaded.Name);
+            Assert.Equal("Обновлённое описание", reloaded.Description);
+            Assert.Equal(new[] { "важное", "отчёты" }, reloaded.Tags.ToArray());
+            Assert.Equal(DocumentSource.Local, reloaded.Source);
+            Assert.Equal(0, CountSharedRecords());
+        }
+
+        [Fact]
+        public void MergeIntoExisting_KeepsExistingIdentifiersAndCreationDate()
+        {
+            var store = CreateStore();
+            store.Save(NewRecord("Смета.xlsx", @"C:\Docs\Смета.xlsx", "финансы"), DocumentSource.Local);
+
+            var existing = store.FindByPath(@"C:\Docs\Смета.xlsx")!;
+            var incoming = NewRecord("Смета 2026.xlsx", @"C:\Docs\Смета.xlsx", "план");
+            incoming.CreatedAt = existing.CreatedAt.AddDays(5);
+
+            var merged = store.MergeIntoExisting(existing, incoming, DocumentSource.Local);
+
+            Assert.Equal(existing.Id, merged.Id);
+            Assert.Equal(existing.Id, merged.LocalId);
+            Assert.Equal(existing.CreatedAt, merged.CreatedAt);
+
+            // Повторного INSERT нет: запись по этому пути в базе остаётся одна.
+            Assert.Single(store.Load().Records);
+        }
+
+        [Fact]
+        public void MergeIntoExisting_UpdatesOnlySelectedDatabase()
+        {
+            var store = CreateStore();
+            store.Save(NewRecord("Договор.pdf", @"C:\Docs\Договор.pdf", "юристы"), DocumentSource.Both);
+
+            var existing = store.FindByPath(@"C:\Docs\Договор.pdf")!;
+            Assert.Equal(DocumentSource.Both, existing.Source);
+
+            var merged = store.MergeIntoExisting(
+                existing,
+                NewRecord("Договор.pdf", @"C:\Docs\Договор.pdf", "срочно"),
+                DocumentSource.Local);
+
+            Assert.Equal(new[] { "срочно", "юристы" }, merged.Tags.ToArray());
+
+            var key = _pathService.MakeKey(@"C:\Docs\Договор.pdf");
+            var localRecord = store.Local.FindByPathKey(key)!;
+            Assert.Equal(new[] { "срочно", "юристы" }, localRecord.Tags.ToArray());
+
+            var shared = new SqliteDocumentRepository(_sharedDatabasePath, DocumentSource.Shared, _log, _user, _pathService);
+            var sharedRecord = shared.FindByPathKey(key)!;
+            Assert.Equal(new[] { "юристы" }, sharedRecord.Tags.ToArray());
+        }
+
+        [Fact]
+        public void MergeIntoExisting_DoesNotDuplicateTagsOnRepeatedMerge()
+        {
+            var store = CreateStore();
+            store.Save(NewRecord("План.docx", @"C:\Docs\План.docx", "планы"), DocumentSource.Local);
+
+            var existing = store.FindByPath(@"C:\Docs\План.docx")!;
+            var first = store.MergeIntoExisting(
+                existing,
+                NewRecord("План.docx", @"C:\Docs\План.docx", "Планы "),
+                DocumentSource.Local);
+            var second = store.MergeIntoExisting(
+                first,
+                NewRecord("План.docx", @"C:\Docs\План.docx", "важное"),
+                DocumentSource.Local);
+
+            Assert.Equal(new[] { "важное", "планы" }, second.Tags.ToArray());
+            Assert.Single(store.Load().Records);
+        }
+
+        [Fact]
+        public void MergeIntoExisting_WithoutIncomingTags_KeepsExistingTags()
+        {
+            var store = CreateStore();
+            store.Save(NewRecord("Заметка о сотруднике", "Иванов Иван Иванович", "люди"), DocumentSource.Local);
+
+            var existing = store.FindByPath("Иванов Иван Иванович")!;
+            var merged = store.MergeIntoExisting(
+                existing,
+                NewRecord("Иванов И. И.", "Иванов Иван Иванович"),
+                DocumentSource.Local);
+
+            Assert.Equal(new[] { "люди" }, merged.Tags.ToArray());
+            Assert.Equal("Иванов И. И.", merged.Name);
+        }
+
         public void Dispose() => _paths.Dispose();
     }
 }

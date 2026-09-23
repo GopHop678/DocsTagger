@@ -13,7 +13,7 @@
         <StackPanel MaxWidth="900" HorizontalAlignment="Left">
 
             <TextBlock x:Name="HeaderText" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="Укажите ссылку, путь к файлу или папке либо введите произвольный текст. Путь можно перетащить прямо в поле."
+            <TextBlock Text="Укажите ссылку, путь к файлу или папке либо введите произвольный текст. Объект можно перетащить прямо в поле."
                        Style="{StaticResource FieldDescriptionStyle}" />
 
             <controls:PathDropField x:Name="PathField" Margin="0,12,0,0" />

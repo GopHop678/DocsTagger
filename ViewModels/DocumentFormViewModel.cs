@@ -327,6 +327,44 @@ namespace DocsTagger.ViewModels
             }
         }
 
+        /// <summary>
+        /// Обновляет существующую запись данными формы и объединяет теги.
+        /// Сохранение идёт строго по выбору «Куда сохранять» из формы.
+        /// </summary>
+        public async Task<(bool Ok, string? Error)> SaveMergingIntoAsync(DocumentRecord existing)
+        {
+            var record = BuildRecord();
+
+            try
+            {
+                var merged = await Task.Run(() => _store.MergeIntoExisting(existing, record, TargetSource));
+
+                _editing = merged;
+                _createdAt = merged.CreatedAt;
+                IsEditing = true;
+                HeaderText = $"Редактирование: {merged.Name}";
+                CreatedAtText = merged.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+
+                Tags.Clear();
+                foreach (var tag in merged.Tags)
+                {
+                    Tags.Add(tag);
+                }
+
+                StatusMessage = $"Запись обновлена, теги объединены ({merged.Tags.Count}).";
+                HasStatusError = false;
+
+                return (true, null);
+            }
+            catch (Exception ex)
+            {
+                _log.Error($"Не удалось объединить теги записи {record.UncPath}", ex);
+                StatusMessage = ex.Message;
+                HasStatusError = true;
+                return (false, ex.Message);
+            }
+        }
+
         private DocumentRecord BuildRecord()
         {
             var record = _editing?.Clone() ?? new DocumentRecord();

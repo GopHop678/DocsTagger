@@ -62,7 +62,7 @@ namespace DocsTagger.Views
 
             if (Shell.PendingMessage != null)
             {
-                ShowTransient("Запись сохранена.", Shell.PendingIsError ? InfoBarSeverity.Error : InfoBarSeverity.Success);
+                ShowTransient(Shell.PendingMessage, Shell.PendingIsError ? InfoBarSeverity.Error : InfoBarSeverity.Success);
                 Shell.ClearStatus();
             }
         }

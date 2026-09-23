@@ -61,7 +61,6 @@
                             CornerRadius="0"
                             PlaceholderText="Введите тег или выберите подсказку (можно несколько через запятую)"
                             TextChanged="TagInput_TextChanged"
-                            GotFocus="TagInput_GotFocus"
                             QuerySubmitted="TagInput_QuerySubmitted"
                             SuggestionChosen="TagInput_SuggestionChosen" />
 

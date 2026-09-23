@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
-Add-Type -UsingNamespace System.Runtime.InteropServices -Namespace Native -Name Mouse -MemberDefinition @'
+Add-Type -Namespace Native -Name Mouse -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr hWnd);
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, System.UIntPtr extra);
@@ -146,10 +146,23 @@ if (-not (Find-ByName $cfg.fields.tags)) {
     Start-Sleep -Seconds 2
 }
 
-# seed one known tag so the dropdown has something to show
+# seed one known tag in the database so the dropdown has something to show:
+# the tag is saved as a record, then the form is opened again.
+Set-Field $cfg.fields.path $filePath | Out-Null
 Set-Field $cfg.fields.tags $seedTag | Out-Null
 Click-Element (Find-ByName $cfg.buttons.addTag) | Out-Null
 Start-Sleep -Seconds 1
+Click-Element (Find-ByName $cfg.buttons.save) | Out-Null
+Start-Sleep -Seconds 3
+Check 'seed record saved' (Contains $seedTag) 'seed tag not found after save'
+
+Click-Element (Find-Any $cfg.nav.form 'ListItem') | Out-Null
+Start-Sleep -Seconds 2
+
+if (-not (Find-ByName $cfg.fields.tags)) {
+    Click-Element (Find-Any $cfg.nav.form 'ListItem') | Out-Null
+    Start-Sleep -Seconds 2
+}
 
 $tagField = Find-ByName $cfg.fields.tags
 Check 'tag field found' ($null -ne $tagField) 'tag input not found'
@@ -194,6 +207,25 @@ Check 'suggestion click adds chip' (Contains $seedTag) 'tag chip not found'
 
 $remaining = Get-Field $cfg.fields.tags
 Check 'tag field cleared after pick' ($remaining -eq '') "field still contains '$remaining'"
+
+# --- 6. the list does not reopen by itself after a pick ---------------------
+Start-Sleep -Seconds 2
+Check 'list stays closed after pick' (-not (Suggestion-Visible $seedTag)) 'list reopened automatically'
+
+Click-Element $tagField | Out-Null
+Check 'list opens on click after pick' (Suggestion-Visible $seedTag) 'suggestion list not found'
+Click-Element (Find-ByName $cfg.fields.path) | Out-Null
+
+# --- 7. adding a second tag via the Add button clears the field -------------
+$secondTag = 'drop_second'
+Set-Field $cfg.fields.tags $secondTag | Out-Null
+Click-Element (Find-ByName $cfg.buttons.addTag) | Out-Null
+Start-Sleep -Seconds 1
+Check 'add button adds second tag' (Contains $secondTag) 'second tag chip not found'
+
+$remaining = Get-Field $cfg.fields.tags
+Check 'tag field empty after second tag' ($remaining -eq '') "field still contains '$remaining'"
+Check 'list closed after add button' (-not (Suggestion-Visible $seedTag)) 'list still open'
 
 # --- finish ----------------------------------------------------------------
 $results.Add('')

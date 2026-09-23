@@ -130,6 +130,38 @@ function Contains([string]$needle) {
     return $false
 }
 
+# WinUI popups (suggestion lists, ContentDialog) may live in a separate HWND,
+# so dialog checks search the whole desktop tree of this process.
+function Find-Anywhere([string]$name) {
+    $conditions = New-Object System.Collections.Generic.List[System.Windows.Automation.Condition]
+    $conditions.Add((New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)))
+    $conditions.Add((New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty, $name)))
+    $condition = New-Object System.Windows.Automation.AndCondition($conditions.ToArray())
+    return [System.Windows.Automation.AutomationElement]::RootElement.FindFirst(
+        [System.Windows.Automation.TreeScope]::Descendants, $condition)
+}
+
+function Get-Texts-Anywhere {
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
+    $all = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+        [System.Windows.Automation.TreeScope]::Descendants, $condition)
+    $list = @()
+    foreach ($item in $all) {
+        try { if ($item.Current.Name) { $list += $item.Current.Name } } catch { }
+    }
+    return $list
+}
+
+function Contains-Anywhere([string]$needle) {
+    foreach ($text in Get-Texts-Anywhere) {
+        if ($text -like "*$needle*") { return $true }
+    }
+    return $false
+}
+
 # --- create file record ----------------------------------------------------
 Nav $cfg.nav.form | Out-Null
 Set-Field $cfg.fields.path $filePath | Out-Null
@@ -204,6 +236,7 @@ Set-Field $cfg.fields.path $cfg.test.textValue | Out-Null
 Check 'text label shown' (Contains $cfg.test.expectedTextLabel) "label '$($cfg.test.expectedTextLabel)' not found"
 
 Set-Field $cfg.fields.name $cfg.test.textName | Out-Null
+Set-Field $cfg.fields.tags $cfg.test.textTags | Out-Null
 Click-Element (Find-ByName $cfg.buttons.save) | Out-Null
 Start-Sleep -Seconds 2
 Dump-Tree (Join-Path $env:TEMP 'e2e-form-text.txt')
@@ -211,6 +244,29 @@ Check 'text record saved' (Contains $cfg.test.expectedSaved) 'status message not
 
 Start-Sleep -Seconds 6
 Check 'notification auto-closed after 5s' (-not (Contains $cfg.test.expectedSaved)) 'notification is still visible'
+
+# --- duplicate value: update the record and merge tags ---------------------
+Nav $cfg.nav.form | Out-Null
+Set-Field $cfg.fields.path $cfg.test.textValue | Out-Null
+Set-Field $cfg.fields.name $cfg.test.secondTextName | Out-Null
+Set-Field $cfg.fields.tags $cfg.test.mergeTag | Out-Null
+Click-Element (Find-ByName $cfg.buttons.save) | Out-Null
+Start-Sleep -Seconds 2
+Dump-Tree (Join-Path $env:TEMP 'e2e-duplicate-dialog.txt')
+
+Check 'duplicate dialog shown' (Contains-Anywhere $cfg.test.mergeButton) "button '$($cfg.test.mergeButton)' not found"
+
+Click-Element (Find-Anywhere $cfg.test.mergeButton) | Out-Null
+Start-Sleep -Seconds 3
+Dump-Tree (Join-Path $env:TEMP 'e2e-merge.txt')
+Check 'merge status shown' (Contains $cfg.test.expectedMergedStatus) "status '$($cfg.test.expectedMergedStatus)' not found"
+
+Nav $cfg.nav.documents | Out-Null
+Start-Sleep -Seconds 2
+Dump-Tree (Join-Path $env:TEMP 'e2e-merge-documents.txt')
+Check 'merge keeps single record' (Contains $cfg.test.expectedRecordCountAfterMerge) 'unexpected record count'
+Check 'merge updates name' (Contains $cfg.test.secondTextName) 'updated name not found'
+Check 'merge unions tags' (Contains $cfg.test.expectedMergedTags) "expected '$($cfg.test.expectedMergedTags)'"
 
 # --- finish ----------------------------------------------------------------
 $results.Add('')

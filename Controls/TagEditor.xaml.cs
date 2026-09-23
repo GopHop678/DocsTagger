@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using DocsTagger.Services;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -27,6 +28,9 @@ namespace DocsTagger.Controls
 
         /// <summary>Провайдер подсказок: строка запроса → список тегов.</summary>
         public Func<string, IReadOnlyList<string>>? SuggestionProvider { get; set; }
+
+        /// <summary>Сторож очистки поля после добавления тега (см. ScheduleClearGuard).</summary>
+        private DispatcherQueueTimer? _clearGuard;
 
         public static readonly DependencyProperty TagsSourceProperty = DependencyProperty.Register(
             nameof(TagsSource),
@@ -86,9 +90,7 @@ namespace DocsTagger.Controls
 
         private void AddButton_Click(object sender, RoutedEventArgs e)
         {
-            AddTagsFromText(TagInput.Text);
-            TagInput.Text = string.Empty;
-            CloseSuggestions();
+            CommitInput(TagInput, TagInput.Text);
         }
 
         private void RemoveTag_Click(object sender, RoutedEventArgs e)
@@ -103,16 +105,25 @@ namespace DocsTagger.Controls
 
         private void TagInput_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
         {
-            var text = string.IsNullOrWhiteSpace(args.QueryText) ? sender.Text : args.QueryText;
+            // Выбор подсказки уже закоммичен в SuggestionChosen: здесь остаётся Enter с введённым текстом.
+            if (args.ChosenSuggestion is string selected && !string.IsNullOrWhiteSpace(selected))
+            {
+                return;
+            }
 
-            AddTagsFromText(text);
-            sender.Text = string.Empty;
-            CloseSuggestions();
+            var text = string.IsNullOrWhiteSpace(args.QueryText) ? sender.Text : args.QueryText;
+            CommitInput(sender, text);
         }
 
         private void TagInput_SuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
         {
-            // Выбор коммитится в QuerySubmitted, чтобы поле не подменяло текст до коммита.
+            // Коммитим выбор подсказки уже здесь: при пустом запросе WinUI не вызывает QuerySubmitted,
+            // а текст выбранного элемента подставляет в поле после этого обработчика (поэтому нужна
+            // отложенная очистка в ClearInput).
+            if (args.SelectedItem is string chosen && !string.IsNullOrWhiteSpace(chosen))
+            {
+                CommitInput(sender, chosen);
+            }
         }
 
         private void TagInput_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
@@ -124,15 +135,99 @@ namespace DocsTagger.Controls
             // Автоматическое добавление при вводе разделителя.
             if (text.EndsWith(",", StringComparison.Ordinal) || text.EndsWith(";", StringComparison.Ordinal))
             {
-                AddTagsFromText(text);
-                sender.Text = string.Empty;
+                CommitInput(sender, text);
+                return;
+            }
+
+            // Пустое поле список не открывает: подсказки показываются при наборе текста
+            // или по нажатию на поле, но не после очистки поля и не после выбора подсказки.
+            if (text.Length == 0)
+            {
                 CloseSuggestions();
                 return;
             }
 
-            if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
-
             ShowSuggestions(text);
+        }
+
+        /// <summary>Добавляет теги из строки и очищает поле ввода (в том числе после выбора подсказки).</summary>
+        private void CommitInput(AutoSuggestBox sender, string? rawText)
+        {
+            AddTagsFromText(rawText);
+            ClearInput(sender, rawText);
+        }
+
+        /// <summary>
+        /// Очищает поле и закрывает список сразу и запускает сторож (см. ScheduleClearGuard):
+        /// WinUI возвращает текст выбранной подсказки в поле уже после обработчиков
+        /// и может заново открыть список. Если пользователь успел начать новый тег — поле не трогаем.
+        /// </summary>
+        private void ClearInput(AutoSuggestBox sender, string? rawText)
+        {
+            sender.Text = string.Empty;
+            CloseSuggestions();
+
+            var text = rawText ?? string.Empty;
+
+            // Тексты, которые WinUI может вернуть в поле после обработчика: исходная строка и её отдельные теги.
+            var expected = TagNormalizer.Split(text)
+                .Select(TagNormalizer.Normalize)
+                .Append(text.Trim())
+                .ToList();
+
+            ScheduleClearGuard(sender, expected);
+        }
+
+        /// <summary>
+        /// Сторож очистки: несколько тиков подряд стирает «вернувшийся» текст выбранной подсказки.
+        /// Один проход диспетчера не помогает — WinUI подставляет текст уже после обработчиков,
+        /// поэтому поле проверяется на протяжении ~0,4 с. Как только пользователь начал печатать
+        /// что-то своё, сторож отключается и больше в поле не вмешивается.
+        /// </summary>
+        private void ScheduleClearGuard(AutoSuggestBox sender, List<string> expected)
+        {
+            _clearGuard?.Stop();
+
+            var guard = DispatcherQueue.CreateTimer();
+            guard.Interval = TimeSpan.FromMilliseconds(50);
+            guard.IsRepeating = true;
+
+            var ticks = 0;
+
+            guard.Tick += (_, _) =>
+            {
+                ticks++;
+
+                if (ClearReturnedText(sender, expected) || ticks >= 8)
+                {
+                    guard.Stop();
+                }
+            };
+
+            _clearGuard = guard;
+            guard.Start();
+        }
+
+        /// <summary>Стирает вернувшийся текст тега. true — работу сторожа можно прекращать.</summary>
+        private bool ClearReturnedText(AutoSuggestBox sender, List<string> expected)
+        {
+            var current = sender.Text ?? string.Empty;
+
+            // Пустое поле не трогаем: если пользователь в этот момент нажал на поле,
+            // список подсказок должен остаться открытым.
+            if (current.Length == 0)
+            {
+                return false;
+            }
+
+            if (!expected.Any(e => string.Equals(e, current, StringComparison.CurrentCultureIgnoreCase)))
+            {
+                return true; // пользователь начал печатать новый тег — не мешаем
+            }
+
+            sender.Text = string.Empty;
+            CloseSuggestions();
+            return false;
         }
 
         /// <summary>Открывает список подсказок для указанного запроса (пустой запрос — все известные теги).</summary>
@@ -191,14 +286,10 @@ namespace DocsTagger.Controls
             return false;
         }
 
-        private void TagInput_GotFocus(object sender, RoutedEventArgs e)
-        {
-            // Клик по полю открывает список подсказок (при пустом запросе — все известные теги).
-            ShowSuggestions(TagInput.Text);
-        }
-
         private void TagInput_PointerPressed(object sender, PointerRoutedEventArgs e)
         {
+            // Список подсказок открывается только по явному действию: нажатию на поле
+            // (пустой запрос — все известные теги) или набору текста.
             ShowSuggestions(TagInput.Text);
         }
 

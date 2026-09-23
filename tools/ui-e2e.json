@@ -40,6 +40,12 @@
     "expectedSaved": "Запись сохранена",
     "savedWithDot": "Запись сохранена.",
     "staleNotice": "Форма очищена",
-    "copiedNotice": "Значение скопировано в буфер обмена."
+    "copiedNotice": "Значение скопировано в буфер обмена.",
+    "textTags": "люди,",
+    "mergeTag": "важно_слияние,",
+    "mergeButton": "Обновить и объединить теги",
+    "expectedMergedStatus": "Теги объединены",
+    "expectedMergedTags": "важно_слияние, люди",
+    "expectedRecordCountAfterMerge": "Всего записей: 3"
   }
 }

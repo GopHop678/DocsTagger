@@ -90,7 +90,7 @@ namespace DocsTagger.Views
         private async void SaveButton_Click(object sender, RoutedEventArgs e)
         {
             SyncFromControls();
-            BusyRing.IsActive = true;
+            SaveRing.IsActive = true;
 
             try
             {
@@ -101,7 +101,7 @@ namespace DocsTagger.Views
             }
             finally
             {
-                BusyRing.IsActive = false;
+                SaveRing.IsActive = false;
             }
         }
 

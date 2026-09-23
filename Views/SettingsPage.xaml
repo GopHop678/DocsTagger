@@ -34,7 +34,6 @@
 
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
                 <Button x:Name="CheckSharedButton" Content="Проверить подключение" Click="CheckSharedButton_Click" CornerRadius="0" />
-                <Button x:Name="SaveButton" Content="Сохранить настройки" Style="{StaticResource AccentButtonStyle}" Click="SaveButton_Click" CornerRadius="0" />
                 <ProgressRing x:Name="BusyRing" IsActive="False" Width="20" Height="20" />
             </StackPanel>
 
@@ -75,6 +74,11 @@
                 <Button Content="Открыть папку данных" Click="OpenDataFolder_Click" CornerRadius="0" />
                 <Button Content="Открыть журнал" Click="OpenLogFolder_Click" CornerRadius="0" />
                 <Button Content="Обновить статистику" Click="RefreshStatistics_Click" CornerRadius="0" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,20,0,0">
+                <Button x:Name="SaveButton" Content="Сохранить настройки" Style="{StaticResource AccentButtonStyle}" Click="SaveButton_Click" CornerRadius="0" />
+                <ProgressRing x:Name="SaveRing" IsActive="False" Width="20" Height="20" />
             </StackPanel>
 
             <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="False" Margin="0,16,0,0" />
