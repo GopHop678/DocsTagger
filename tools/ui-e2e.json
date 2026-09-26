@@ -43,9 +43,23 @@
     "copiedNotice": "Значение скопировано в буфер обмена.",
     "textTags": "люди,",
     "mergeTag": "важно_слияние,",
-    "mergeButton": "Обновить и объединить теги",
+    "mergeButton": "Продолжить",
+    "mergeDialogTitle": "Данный объект уже есть в базе",
+    "mergeDialogWithoutSource": "Локальная)",
+    "distanceLabel": "N = 1",
+    "fuzzyToggle": "Нечёткий",
+    "exactToggle": "Точный",
+    "exactNotice": "точный поиск",
     "expectedMergedStatus": "Теги объединены",
     "expectedMergedTags": "важно_слияние, люди",
-    "expectedRecordCountAfterMerge": "Всего записей: 3"
+    "expectedRecordCountAfterMerge": "Всего записей: 3",
+    "dropdowns": {
+      "action": "ActionBox",
+      "source": "SourceBox",
+      "target": "TargetBox",
+      "theme": "ThemeBox",
+      "actionOptions": 6,
+      "targetOptions": 3
+    }
   }
 }

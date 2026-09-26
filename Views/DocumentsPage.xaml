@@ -45,7 +45,10 @@
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Margin="12,0,0,0">
                 <ToggleSwitch x:Name="FuzzyToggle" OnContent="Нечёткий" OffContent="Точный" Toggled="FuzzyToggle_Toggled" />
-                <TextBlock x:Name="DistanceInfo" VerticalAlignment="Center" Style="{StaticResource FieldDescriptionStyle}" />
+                <!-- Место под подпись сохраняется всегда (MinWidth как у «N = 1»),
+                     чтобы кнопки справа не смещались при переключении режима. -->
+                <TextBlock x:Name="DistanceInfo" MinWidth="44" TextAlignment="Left"
+                           VerticalAlignment="Center" Style="{StaticResource FieldDescriptionStyle}" />
                 <Button Click="Add_Click" CornerRadius="0" ToolTipService.ToolTip="Новая запись">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <SymbolIcon Symbol="Add" />

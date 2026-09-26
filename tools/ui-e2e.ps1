@@ -10,6 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
+Add-Type -AssemblyName System.Windows.Forms
 Add-Type -Namespace Native -Name Mouse -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr hWnd);
@@ -73,12 +74,139 @@ function Click-Element($element) {
         $pattern.Select()
         return $true
     } catch { }
+    # ToggleSwitch (переключатель режима поиска) поддерживает только TogglePattern.
+    try {
+        $pattern = $element.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+        $pattern.Toggle()
+        return $true
+    } catch { }
     try {
         $pattern = $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
         $pattern.Invoke()
         return $true
     } catch { }
     return $false
+}
+
+# Поле выпадающего селектора (SelectField) ищется по AutomationId кнопки-поля.
+function Find-ById([string]$id) {
+    $c = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $id)
+    return $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $c)
+}
+
+# Открывает список селектора.
+function Open-SelectField([string]$id) {
+    $element = Find-ById $id
+    if (-not $element) { return $false }
+    try {
+        $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Seconds 2
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+# Пункты открытого списка: узкие элементы списка рядом с полем (строки таблицы шире и отсекаются).
+function Get-Options([string]$id) {
+    $field = Find-ById $id
+    if (-not $field) { return @() }
+
+    $condition = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)),
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::ListItem)))
+
+    $all = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+        [System.Windows.Automation.TreeScope]::Descendants, $condition)
+    $rect = $field.Current.BoundingRectangle
+
+    $list = @()
+    foreach ($item in $all) {
+        try {
+            $r = $item.Current.BoundingRectangle
+            if ($r.Width -ge 50 -and $r.Width -le 500 -and $r.Height -ge 20 -and $r.Height -le 70 -and
+                $r.X -ge ($rect.X - 120) -and $r.X -le ($rect.X + 320) -and
+                $r.Top -ge ($rect.Top - 60) -and $r.Top -le ($rect.Bottom + 520)) {
+                $list += [pscustomobject]@{ Name = $item.Current.Name; Top = [int]$r.Top; Element = $item }
+            }
+        } catch { }
+    }
+    return $list
+}
+
+function Send-Escape {
+    [Native.Mouse]::SetForegroundWindow([System.IntPtr]$window.Current.NativeWindowHandle) | Out-Null
+    Start-Sleep -Milliseconds 300
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+    Start-Sleep -Milliseconds 1000
+}
+
+# Проверяет главное требование: список открывается в одном и том же месте независимо от выбранного пункта.
+function Test-DropdownAnchor([string]$label, [string]$id) {
+    if (-not (Open-SelectField $id)) {
+        Check "$label list opens" $false "field '$id' not found"
+        return
+    }
+
+    $first = @(Get-Options $id)
+    Check "$label list opens" ($first.Count -gt 0) 'no options found'
+    if ($first.Count -eq 0) { Send-Escape; return }
+
+    # Выбираем другой пункт и открываем список повторно.
+    $index = [math]::Min(2, $first.Count - 1)
+    Click-Element $first[$index].Element | Out-Null
+    Start-Sleep -Seconds 2
+
+    if (-not (Open-SelectField $id)) {
+        Check "$label list reopens" $false "field '$id' not found"
+        return
+    }
+
+    $second = @(Get-Options $id)
+    if ($second.Count -eq 0) {
+        Check "$label list reopens" $false 'no options found'
+        return
+    }
+
+    $sameCount = ($first.Count -eq $second.Count)
+    $sameTops = $true
+    for ($k = 0; $k -lt [math]::Min($first.Count, $second.Count); $k++) {
+        if ($first[$k].Top -ne $second[$k].Top) { $sameTops = $false }
+    }
+
+    $before = ($first | ForEach-Object { $_.Top }) -join ','
+    $after = ($second | ForEach-Object { $_.Top }) -join ','
+    Check "$label list keeps position" ($sameCount -and $sameTops) "tops before: $before / after: $after"
+
+    # Выбор применился к полю.
+    $field = Find-ById $id
+    $selected = ($first[$index].Name)
+    $fieldName = if ($field) { $field.Current.Name } else { '' }
+    Check "$label shows selected value" ($fieldName -like "*$selected*") "field name '$fieldName' does not contain '$selected'"
+
+    Send-Escape
+    $left = @(Get-Options $id)
+    Check "$label list closes on Escape" ($left.Count -eq 0) 'list is still open'
+}
+
+# Переключатель режима поиска подписан своим текущим значением: «Нечёткий» (вкл.) / «Точный» (выкл.).
+# Режим сохраняется в настройках, поэтому перед проверками состояние приводится к нужному.
+function Set-SearchMode([bool]$fuzzy) {
+    $target = if ($fuzzy) { $cfg.test.fuzzyToggle } else { $cfg.test.exactToggle }
+    $other = if ($fuzzy) { $cfg.test.exactToggle } else { $cfg.test.fuzzyToggle }
+
+    if (Find-ByName $target) { return $true }
+
+    $element = Find-ByName $other
+    if (-not $element) { return $false }
+
+    Click-Element $element | Out-Null
+    Start-Sleep -Seconds 2
+    return ($null -ne (Find-ByName $target))
 }
 
 function Nav([string]$name) {
@@ -255,6 +383,8 @@ Start-Sleep -Seconds 2
 Dump-Tree (Join-Path $env:TEMP 'e2e-duplicate-dialog.txt')
 
 Check 'duplicate dialog shown' (Contains-Anywhere $cfg.test.mergeButton) "button '$($cfg.test.mergeButton)' not found"
+Check 'duplicate dialog title' (Contains-Anywhere $cfg.test.mergeDialogTitle) "title '$($cfg.test.mergeDialogTitle)' not found"
+Check 'duplicate dialog hides source' (-not (Contains-Anywhere $cfg.test.mergeDialogWithoutSource)) 'source in parentheses still shown'
 
 Click-Element (Find-Anywhere $cfg.test.mergeButton) | Out-Null
 Start-Sleep -Seconds 3
@@ -267,6 +397,50 @@ Dump-Tree (Join-Path $env:TEMP 'e2e-merge-documents.txt')
 Check 'merge keeps single record' (Contains $cfg.test.expectedRecordCountAfterMerge) 'unexpected record count'
 Check 'merge updates name' (Contains $cfg.test.secondTextName) 'updated name not found'
 Check 'merge unions tags' (Contains $cfg.test.expectedMergedTags) "expected '$($cfg.test.expectedMergedTags)'"
+
+# --- exact search mode: notice hidden, layout stays still -------------------
+Set-SearchMode $true | Out-Null
+
+$searchBox = Find-ByName $cfg.fields.search
+$searchRectBefore = $null
+if ($searchBox) { $searchRectBefore = $searchBox.Current.BoundingRectangle }
+
+Check 'fuzzy mode shows N label' (Contains $cfg.test.distanceLabel) "label '$($cfg.test.distanceLabel)' not found"
+Check 'search mode toggle found' ($null -ne (Find-ByName $cfg.test.fuzzyToggle)) "toggle '$($cfg.test.fuzzyToggle)' not found"
+
+Set-SearchMode $false | Out-Null
+Start-Sleep -Seconds 1
+Dump-Tree (Join-Path $env:TEMP 'e2e-exact-mode.txt')
+
+Check 'exact mode hides the notice' (-not (Contains $cfg.test.exactNotice)) "text '$($cfg.test.exactNotice)' found"
+Check 'exact mode clears N label' (-not (Contains $cfg.test.distanceLabel)) "label '$($cfg.test.distanceLabel)' still shown"
+
+$searchBox = Find-ByName $cfg.fields.search
+if ($searchBox -and $searchRectBefore) {
+    $searchRectAfter = $searchBox.Current.BoundingRectangle
+    $widthDelta = [math]::Abs($searchRectAfter.Width - $searchRectBefore.Width)
+    $leftDelta = [math]::Abs($searchRectAfter.Left - $searchRectBefore.Left)
+    Check 'search box does not move in exact mode' (($widthDelta -lt 2) -and ($leftDelta -lt 2)) `
+        "left $($searchRectBefore.Left)->$($searchRectAfter.Left), width $($searchRectBefore.Width)->$($searchRectAfter.Width)"
+}
+
+# Возвращаем нечёткий режим, чтобы следующий запуск начинался в предсказуемом состоянии.
+Set-SearchMode $true | Out-Null
+Check 'fuzzy mode restored' (Contains $cfg.test.distanceLabel) "label '$($cfg.test.distanceLabel)' not restored"
+
+# --dropdown lists: opening position must not depend on the selected item ----
+Nav $cfg.nav.audit | Out-Null
+Start-Sleep -Seconds 2
+Test-DropdownAnchor 'action filter' $cfg.test.dropdowns.action
+Test-DropdownAnchor 'source filter' $cfg.test.dropdowns.source
+
+Nav $cfg.nav.form | Out-Null
+Start-Sleep -Seconds 2
+Test-DropdownAnchor 'save target' $cfg.test.dropdowns.target
+
+Nav $cfg.nav.settings | Out-Null
+Start-Sleep -Seconds 2
+Test-DropdownAnchor 'theme field' $cfg.test.dropdowns.theme
 
 # --- finish ----------------------------------------------------------------
 $results.Add('')

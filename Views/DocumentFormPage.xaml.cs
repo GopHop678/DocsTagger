@@ -212,10 +212,10 @@ namespace DocsTagger.Views
             if (duplicate != null)
             {
                 var proceed = await ConfirmAsync(
-                    "Такое значение уже есть в базе",
-                    $"Значение «{duplicate.UncPath}» уже сохранено ({duplicate.SourceDisplay}). " +
-                    "Обновить запись и объединить теги?",
-                    "Обновить и объединить теги");
+                    "Данный объект уже есть в базе",
+                    $"Значение «{duplicate.UncPath}» уже сохранено. " +
+                    "Продолжить и объединить теги с существующей записью?",
+                    "Продолжить");
 
                 if (!proceed) return null;
 

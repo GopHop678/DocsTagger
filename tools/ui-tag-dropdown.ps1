@@ -96,6 +96,12 @@ function Click-Element($element) {
     if (-not $element) { return $false }
     $point = Center-Of $element
     if (-not $point) { return $false }
+
+    # Real mouse clicks land in whatever window is on top, so the tested window
+    # is brought back to the foreground before every click.
+    [Native.Mouse]::SetForegroundWindow([System.IntPtr]$window.Current.NativeWindowHandle) | Out-Null
+    Start-Sleep -Milliseconds 250
+
     Click-Point $point[0] $point[1]
     return $true
 }
@@ -133,8 +139,75 @@ function Contains([string]$needle) {
     return $false
 }
 
+# Waits until the probe returns true (UI updates are asynchronous).
+function Wait-Until([scriptblock]$probe, [int]$seconds) {
+    for ($attempt = 0; $attempt -lt ($seconds * 2); $attempt++) {
+        if (& $probe) { return $true }
+        Start-Sleep -Milliseconds 500
+    }
+    return [bool](& $probe)
+}
+
+# Saves all element names of the tested process (used to inspect failures).
+function Dump-Tree([string]$file) {
+    (Get-Texts) | Set-Content $file -Encoding UTF8
+}
+
 function Suggestion-Visible([string]$tag) {
     return (Find-Any $tag 'ListItem') -ne $null
+}
+
+# Chips are rendered as Text elements; returns their names with screen rectangles.
+function Get-ChipRects([string]$prefix) {
+    $condition = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)),
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::Text)))
+    $all = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+        [System.Windows.Automation.TreeScope]::Descendants, $condition)
+    $list = @()
+    foreach ($item in $all) {
+        try {
+            if ($item.Current.Name -like "$prefix*") {
+                $list += [pscustomobject]@{ Name = $item.Current.Name; Rect = $item.Current.BoundingRectangle }
+            }
+        } catch { }
+    }
+    return $list
+}
+
+# Возвращает кнопки «×» в полосе строки чипов (кнопки удаления тега не имеют имени).
+function Get-RemoveButtons([double]$chipTop, [double]$chipBottom) {
+    $condition = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)),
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::Button)))
+    $all = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+        [System.Windows.Automation.TreeScope]::Descendants, $condition)
+    $list = @()
+    foreach ($item in $all) {
+        try {
+            $rect = $item.Current.BoundingRectangle
+            if ([string]::IsNullOrEmpty($item.Current.Name) -and
+                $rect.Top -ge ($chipTop - 30) -and $rect.Bottom -le ($chipBottom + 30)) {
+                $list += $item
+            }
+        } catch { }
+    }
+    return $list
+}
+
+function Invoke-Element($element) {
+    if (-not $element) { return $false }
+    try {
+        $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        return $true
+    } catch { }
+    return (Click-Element $element)
 }
 
 # --- open the form ---------------------------------------------------------
@@ -203,7 +276,7 @@ Check 'suggestion item reachable' ($null -ne $item) 'list item not found'
 Click-Element $item | Out-Null
 Start-Sleep -Seconds 1
 Check 'suggestion click closes dropdown' (-not (Suggestion-Visible $seedTag)) 'list still open'
-Check 'suggestion click adds chip' (Contains $seedTag) 'tag chip not found'
+Check 'suggestion click adds chip' (Wait-Until { Contains $seedTag } 5) 'tag chip not found'
 
 $remaining = Get-Field $cfg.fields.tags
 Check 'tag field cleared after pick' ($remaining -eq '') "field still contains '$remaining'"
@@ -219,13 +292,78 @@ Click-Element (Find-ByName $cfg.fields.path) | Out-Null
 # --- 7. adding a second tag via the Add button clears the field -------------
 $secondTag = 'drop_second'
 Set-Field $cfg.fields.tags $secondTag | Out-Null
+$typed = Get-Field $cfg.fields.tags
+Check 'second tag typed into field' ($typed -eq $secondTag) "field contains '$typed'"
 Click-Element (Find-ByName $cfg.buttons.addTag) | Out-Null
 Start-Sleep -Seconds 1
-Check 'add button adds second tag' (Contains $secondTag) 'second tag chip not found'
+Check 'add button adds second tag' (Wait-Until { Contains $secondTag } 5) 'second tag chip not found'
+Dump-Tree (Join-Path $env:TEMP 'tagdrop-step7.txt')
+Check 'first chip still visible' (Contains $seedTag) 'first chip disappeared'
 
 $remaining = Get-Field $cfg.fields.tags
 Check 'tag field empty after second tag' ($remaining -eq '') "field still contains '$remaining'"
 Check 'list closed after add button' (-not (Suggestion-Visible $seedTag)) 'list still open'
+
+# --- 8. many long tags wrap onto the next line and stay inside the field ----
+$wrapTags = @()
+for ($index = 1; $index -le 12; $index++) {
+    $wrapTags += ('wrap_layout_tag_{0:d2}' -f $index)
+}
+
+foreach ($wrapTag in $wrapTags) {
+    Set-Field $cfg.fields.tags $wrapTag | Out-Null
+    Click-Element (Find-ByName $cfg.buttons.addTag) | Out-Null
+    Start-Sleep -Milliseconds 300
+}
+
+Start-Sleep -Seconds 1
+$chips = @()
+for ($attempt = 0; $attempt -lt 12; $attempt++) {
+    $chips = @(Get-ChipRects 'wrap_layout_tag_')
+    if ($chips.Count -eq 12) { break }
+    Start-Sleep -Milliseconds 500
+}
+Check 'all wrap tags added as chips' ($chips.Count -eq 12) "expected 12 chips, got $($chips.Count)"
+
+$rows = @{}
+$tooWide = @()
+$rowRight = 0.0
+
+# The chips row spans the whole editor width, up to the right edge of the Add button.
+$addButton = Find-ByName $cfg.buttons.addTag
+if ($addButton) { $rowRight = $addButton.Current.BoundingRectangle.Right }
+
+foreach ($chip in $chips) {
+    if ($chip.Rect.Width -le 0) { continue }
+
+    $rowKey = [int][math]::Round($chip.Rect.Top / 4) * 4
+    $rows[$rowKey] = $true
+
+    if ($rowRight -gt 0 -and $chip.Rect.Right -gt ($rowRight + 2)) {
+        $tooWide += $chip.Name
+    }
+}
+
+Check 'chips wrap onto several rows' ($rows.Count -ge 2) "rows found: $($rows.Count)"
+Check 'chips stay inside the field width' ($tooWide.Count -eq 0) "overflowing chips: $($tooWide -join ', ')"
+
+# --- 9. chip removal by the × button ----------------------------------------
+$target = @(Get-ChipRects 'drop_second')
+Check 'removable chip found' ($target.Count -eq 1) "expected 1 chip, got $($target.Count)"
+
+if ($target.Count -eq 1) {
+    $removeButtons = @(Get-RemoveButtons $target[0].Rect.Top $target[0].Rect.Bottom)
+    Check 'chip remove button found' ($removeButtons.Count -ge 1) 'no remove button in the chips row'
+
+    if ($removeButtons.Count -ge 1) {
+        $first = $removeButtons | Sort-Object { $_.Current.BoundingRectangle.Left } | Select-Object -First 1
+        Invoke-Element $first | Out-Null
+        Start-Sleep -Seconds 2
+
+        $left = @(Get-ChipRects 'drop_second')
+        Check 'chip removed by × button' ($left.Count -eq 0) "chip 'drop_second' still visible"
+    }
+}
 
 # --- finish ----------------------------------------------------------------
 $results.Add('')

@@ -3,6 +3,7 @@
     x:Class="DocsTagger.Views.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:DocsTagger.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
@@ -55,7 +56,7 @@
             <!-- Оформление -->
             <TextBlock Text="Оформление" Style="{StaticResource SectionHeaderStyle}" />
 
-            <ComboBox x:Name="ThemeBox" Header="Тема" MinWidth="220" CornerRadius="0" />
+            <controls:SelectField x:Name="ThemeBox" FieldId="ThemeBox" Header="Тема" Width="220" HorizontalAlignment="Left" />
 
             <CheckBox x:Name="LogOpenCheck"
                       Content="Записывать в журнал открытие записей в Проводнике"
@@ -71,12 +72,9 @@
             <TextBlock Text="{Binding LocalStatistics, Mode=OneWay}" Style="{StaticResource FieldDescriptionStyle}" Margin="0,6,0,0" />
 
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
-                <Button Content="Открыть папку данных" Click="OpenDataFolder_Click" CornerRadius="0" />
+                <Button Content="Открыть папку" Click="OpenDataFolder_Click" CornerRadius="0" />
                 <Button Content="Открыть журнал" Click="OpenLogFolder_Click" CornerRadius="0" />
                 <Button Content="Обновить статистику" Click="RefreshStatistics_Click" CornerRadius="0" />
-            </StackPanel>
-
-            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,20,0,0">
                 <Button x:Name="SaveButton" Content="Сохранить настройки" Style="{StaticResource AccentButtonStyle}" Click="SaveButton_Click" CornerRadius="0" />
                 <ProgressRing x:Name="SaveRing" IsActive="False" Width="20" Height="20" />
             </StackPanel>

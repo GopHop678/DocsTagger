@@ -49,7 +49,7 @@
                 </StackPanel>
             </Grid>
 
-            <ComboBox x:Name="TargetBox" Header="Куда сохранять" MinWidth="240" Margin="0,12,0,0" CornerRadius="0" />
+            <controls:SelectField x:Name="TargetBox" FieldId="TargetBox" Header="Куда сохранять" Width="240" HorizontalAlignment="Left" Margin="0,12,0,0" />
 
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,16,0,0">
                 <Button Content="Сохранить" Style="{StaticResource AccentButtonStyle}" Click="Save_Click" CornerRadius="0" />

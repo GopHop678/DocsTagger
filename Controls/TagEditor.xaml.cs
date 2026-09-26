@@ -61,7 +61,10 @@ namespace DocsTagger.Controls
             if (TagsSource == null) return;
 
             var tag = TagNormalizer.Normalize(rawTag ?? string.Empty);
-            if (tag.Length == 0) return;
+            if (tag.Length == 0)
+            {
+                return;
+            }
 
             if (TagsSource.Any(t => string.Equals(t.Trim(), tag, StringComparison.CurrentCultureIgnoreCase)))
             {
@@ -82,7 +85,13 @@ namespace DocsTagger.Controls
             {
                 if (!string.Equals(TagsSource[i], sorted[i], StringComparison.Ordinal))
                 {
-                    TagsSource.Move(TagsSource.IndexOf(sorted[i]), i);
+                    var from = TagsSource.IndexOf(sorted[i]);
+                    if (from < 0) continue;
+
+                    // Remove/Insert вместо Move: ItemsRepeater переиспользует элемент при Move,
+                    // не перепривязывая его содержимое (чип показывал старый текст).
+                    TagsSource.RemoveAt(from);
+                    TagsSource.Insert(i, sorted[i]);
                 }
             }
         }
@@ -95,9 +104,13 @@ namespace DocsTagger.Controls
 
         private void RemoveTag_Click(object sender, RoutedEventArgs e)
         {
-            if (TagsSource == null) return;
+            if (TagsSource == null || sender is not FrameworkElement element) return;
 
-            if ((sender as FrameworkElement)?.DataContext is string tag)
+            // Тег передаётся через Tag (скомпилированный x:Bind-шаблон),
+            // с запасным вариантом через DataContext (классический Binding).
+            var tag = element.Tag as string ?? element.DataContext as string;
+
+            if (!string.IsNullOrEmpty(tag))
             {
                 TagsSource.Remove(tag);
             }

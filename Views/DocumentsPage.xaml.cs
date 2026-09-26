@@ -79,9 +79,11 @@ namespace DocsTagger.Views
             InfoBarAutoClose.Set(ConnectionBar, ViewModel.ConnectionStatus,
                 InfoBarSeverity.Warning, ViewModel.HasConnectionWarning);
 
+            // При точном режиме надпись скрывается, но место под неё остаётся (MinWidth у TextBlock),
+            // поэтому кнопки «Добавить»/«Обновить» не смещаются.
             DistanceInfo.Text = ViewModel.UseFuzzySearch
                 ? $"N = {ViewModel.MaxDistance}"
-                : "точный поиск";
+                : string.Empty;
 
             EmptyState.Visibility = ViewModel.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 

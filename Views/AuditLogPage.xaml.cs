@@ -38,7 +38,7 @@ namespace DocsTagger.Views
             await ViewModel.LoadAsync();
         }
 
-        private void Filter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void Filter_SelectionChanged(object sender, EventArgs e)
         {
             if (_initializing) return;
 
