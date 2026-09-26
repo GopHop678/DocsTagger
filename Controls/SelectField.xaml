@@ -11,8 +11,7 @@
         <!-- Заголовок поля: как Header у ComboBox, но отдельным элементом. -->
         <TextBlock x:Name="HeaderLabel"
                    AutomationProperties.AccessibilityView="Raw"
-                   Style="{StaticResource FieldDescriptionStyle}"
-                   Margin="0,0,0,4" />
+                   Style="{StaticResource FieldHeaderStyle}" />
 
         <Button x:Name="SelectButton"
                 AutomationProperties.Name="Поле выбора"

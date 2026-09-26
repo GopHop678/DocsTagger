@@ -45,10 +45,16 @@
             <!-- Поиск -->
             <TextBlock Text="Нечёткий поиск" Style="{StaticResource SectionHeaderStyle}" />
 
-            <NumberBox x:Name="MaxDistanceBox"
-                       Header="Расстояние Левенштейна (N)"
-                       Minimum="0" Maximum="5" SmallChange="1" SpinButtonPlacementMode="Inline"
-                       ValueChanged="MaxDistanceBox_ValueChanged" />
+            <!-- Подпись — как у остальных полей (FieldHeaderStyle): у NumberBox штатный Header
+                 рисуется более крупным шрифтом. -->
+            <StackPanel>
+                <TextBlock Text="Расстояние Левенштейна (N)" Style="{StaticResource FieldHeaderStyle}" />
+                <NumberBox x:Name="MaxDistanceBox"
+                           AutomationProperties.AutomationId="MaxDistanceBox"
+                           AutomationProperties.Name="Расстояние Левенштейна (N)"
+                           Minimum="0" Maximum="5" SmallChange="1" SpinButtonPlacementMode="Inline"
+                           ValueChanged="MaxDistanceBox_ValueChanged" />
+            </StackPanel>
 
             <TextBlock Text="N = 0 — только точные вхождения. N = 1…2 — допускаются опечатки и близкие формы («отчот» → «Отчёт»)."
                        Style="{StaticResource FieldDescriptionStyle}" />

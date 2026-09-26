@@ -59,6 +59,17 @@
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="Margin" Value="0,2,0,0" />
             </Style>
+
+            <!-- Подпись поля ввода: одинаковая у всех полей (SelectField, NumberBox и т. п.).
+                 У NumberBox штатный Header рисуется более крупным шрифтом и со своим отступом,
+                 поэтому подпись выносится отдельным TextBlock с этим стилем — тогда подписи
+                 не отличаются размером, а сами поля стоят на одной линии. -->
+            <Style x:Key="FieldHeaderStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="Margin" Value="0,0,0,4" />
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

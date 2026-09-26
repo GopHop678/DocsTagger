@@ -35,8 +35,21 @@
 
             <controls:SelectField x:Name="ActionBox" FieldId="ActionBox" Grid.Column="0" Header="Действие" Width="190" VerticalAlignment="Top" SelectionChanged="Filter_SelectionChanged" />
             <controls:SelectField x:Name="SourceBox" FieldId="SourceBox" Grid.Column="1" Header="Источник" Width="170" VerticalAlignment="Top" SelectionChanged="Filter_SelectionChanged" />
-            <NumberBox x:Name="LimitBox" Grid.Column="2" Header="Записей" Width="150" Minimum="50" Maximum="5000"
-                       SmallChange="50" SpinButtonPlacementMode="Inline" VerticalAlignment="Top" ValueChanged="LimitBox_ValueChanged" />
+            <!-- Подпись — отдельным TextBlock со стилем FieldHeaderStyle: у NumberBox штатный Header
+                 рисуется более крупным шрифтом, из-за чего само поле «съезжало» вниз
+                 относительно соседних SelectField. -->
+            <StackPanel Grid.Column="2" VerticalAlignment="Top">
+                <TextBlock Text="Записей" Style="{StaticResource FieldHeaderStyle}" />
+                <NumberBox x:Name="LimitBox"
+                           AutomationProperties.AutomationId="LimitBox"
+                           AutomationProperties.Name="Записей"
+                           MinWidth="150"
+                           Minimum="50" Maximum="5000"
+                           SmallChange="50" SpinButtonPlacementMode="Inline"
+                           ValueChanged="LimitBox_ValueChanged" />
+            </StackPanel>
+
+            <!-- Кнопка и индикатор выровнены по низу поля, а не по низу подписи. -->
             <Button Grid.Column="3" Content="Обновить" Click="Refresh_Click" VerticalAlignment="Bottom" CornerRadius="0" />
             <ProgressRing Grid.Column="4" x:Name="BusyRing" IsActive="False" Width="20" Height="20" VerticalAlignment="Bottom" Margin="0,0,0,6" />
         </Grid>

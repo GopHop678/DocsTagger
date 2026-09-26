@@ -99,13 +99,20 @@ function Find-ById([string]$id) {
 function Open-SelectField([string]$id) {
     $element = Find-ById $id
     if (-not $element) { return $false }
+    # Флайаут закрывается, если окно теряет активацию, поэтому окно выводится на передний план.
+    [Native.Mouse]::SetForegroundWindow([System.IntPtr]$window.Current.NativeWindowHandle) | Out-Null
+    Start-Sleep -Milliseconds 200
     try {
         $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-        Start-Sleep -Seconds 2
-        return $true
     } catch {
         return $false
     }
+    # Список наполняется не мгновенно: ждём появления пунктов, иначе проверка «плавает».
+    for ($i = 0; $i -lt 12; $i++) {
+        Start-Sleep -Milliseconds 500
+        if ((Get-Options $id).Count -gt 0) { return $true }
+    }
+    return $false
 }
 
 # Пункты открытого списка: узкие элементы списка рядом с полем (строки таблицы шире и отсекаются).
@@ -148,7 +155,7 @@ function Send-Escape {
 # Проверяет главное требование: список открывается в одном и том же месте независимо от выбранного пункта.
 function Test-DropdownAnchor([string]$label, [string]$id) {
     if (-not (Open-SelectField $id)) {
-        Check "$label list opens" $false "field '$id' not found"
+        Check "$label list opens" $false "field '$id' not found or list did not open"
         return
     }
 
@@ -348,6 +355,31 @@ Start-Sleep -Seconds 2
 Dump-Tree (Join-Path $env:TEMP 'e2e-audit.txt')
 Check 'audit contains create action' (Contains $cfg.test.expectedAction) 'create action not found'
 Check 'folder detected as folder' (Contains $cfg.test.expectedFolderType) 'folder was recorded as a file'
+
+# Строка фильтров: подпись «Записей» вынесена из NumberBox.Header (штатный заголовок рисуется
+# крупнее), поэтому все три поля и кнопка «Обновить» должны стоять на одной линии.
+$auditTops = @()
+foreach ($id in @('ActionBox', 'SourceBox', 'LimitBox')) {
+    $element = Find-ById $id
+    if ($element) { $auditTops += [int]$element.Current.BoundingRectangle.Top }
+}
+$refresh = Find-ByName 'Обновить'
+$refreshTop = if ($refresh) { [int]$refresh.Current.BoundingRectangle.Top } else { -1 }
+$tops = @($auditTops + $refreshTop)
+$onOneLine = ($auditTops.Count -eq 3) -and (($tops | Select-Object -Unique).Count -eq 1)
+Check 'audit filter row is on one line' $onOneLine "tops: $($tops -join ',')"
+
+$captions = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+    (New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty, 'Записей')))
+$captionBottom = -1
+foreach ($item in $captions) {
+    if ($item.Current.ControlType -eq [System.Windows.Automation.ControlType]::Text) {
+        $captionBottom = [int]$item.Current.BoundingRectangle.Bottom
+    }
+}
+$captionOk = ($captionBottom -gt 0) -and ($auditTops.Count -eq 3) -and ($captionBottom -le $auditTops[2])
+Check 'limit caption sits above the field' $captionOk "caption bottom: $captionBottom"
 
 # --- settings page ---------------------------------------------------------
 Nav $cfg.nav.settings | Out-Null
