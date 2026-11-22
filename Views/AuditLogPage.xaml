@@ -33,8 +33,10 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <controls:SelectField x:Name="ActionBox" FieldId="ActionBox" Grid.Column="0" Header="Действие" Width="190" VerticalAlignment="Top" SelectionChanged="Filter_SelectionChanged" />
-            <controls:SelectField x:Name="SourceBox" FieldId="SourceBox" Grid.Column="1" Header="Источник" Width="170" VerticalAlignment="Top" SelectionChanged="Filter_SelectionChanged" />
+            <!-- Фильтр по действию перестраивает уже загруженный список в памяти (мгновенно),
+                 фильтр по источнику требует перечитки из баз — поэтому обработчики разные. -->
+            <controls:SelectField x:Name="ActionBox" FieldId="ActionBox" Grid.Column="0" Header="Действие" Width="190" VerticalAlignment="Top" SelectionChanged="ActionBox_SelectionChanged" />
+            <controls:SelectField x:Name="SourceBox" FieldId="SourceBox" Grid.Column="1" Header="Источник" Width="170" VerticalAlignment="Top" SelectionChanged="SourceBox_SelectionChanged" />
             <!-- Подпись — отдельным TextBlock со стилем FieldHeaderStyle: у NumberBox штатный Header
                  рисуется более крупным шрифтом, из-за чего само поле «съезжало» вниз
                  относительно соседних SelectField. -->
@@ -51,7 +53,8 @@
 
             <!-- Кнопка и индикатор выровнены по низу поля, а не по низу подписи. -->
             <Button Grid.Column="3" Content="Обновить" Click="Refresh_Click" VerticalAlignment="Bottom" CornerRadius="0" />
-            <ProgressRing Grid.Column="4" x:Name="BusyRing" IsActive="False" Width="20" Height="20" VerticalAlignment="Bottom" Margin="0,0,0,6" />
+            <!-- Индикатор привязан к IsBusy модели: перечитки запускаются из разных фильтров. -->
+            <ProgressRing Grid.Column="4" x:Name="BusyRing" IsActive="{Binding IsBusy, Mode=OneWay}" Width="20" Height="20" VerticalAlignment="Bottom" Margin="0,0,0,6" />
         </Grid>
 
         <TextBlock Grid.Row="2" Text="{Binding StatusText, Mode=OneWay}" Style="{StaticResource FieldDescriptionStyle}" />

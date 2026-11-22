@@ -1,0 +1,40 @@
+{
+  "nav": {
+    "documents": "Документы",
+    "form": "Добавить запись",
+    "audit": "Журнал",
+    "settings": "Параметры"
+  },
+  "fields": {
+    "path": "Ссылка, путь или текст",
+    "tags": "Введите тег или выберите подсказку (можно несколько через запятую)",
+    "distance": "Расстояние Левенштейна (N)"
+  },
+  "buttons": {
+    "save": "Сохранить",
+    "saveSettings": "Сохранить настройки",
+    "refresh": "Обновить"
+  },
+  "audit": {
+    "actionField": "ActionBox",
+    "sourceField": "SourceBox",
+    "limitField": "LimitBox",
+    "logOpenCheck": "Записывать в журнал открытие записей в Проводнике",
+    "actionAll": "Все действия",
+    "actionCreate": "Создание",
+    "actionSettings": "Настройки",
+    "sourceBoth": "Обе базы",
+    "sourceShared": "Общая",
+    "statusMarker": "Записей в журнале",
+    "increaseButton": "Увеличение",
+    "decreaseButton": "Уменьшение",
+    "limitClicks": 8,
+    "limitValue": "100"
+  },
+  "test": {
+    "fileName": "AuditFilters.docx",
+    "folderName": "AuditFiltersFolder",
+    "fileTags": "журнал,",
+    "folderTags": "журнал,"
+  }
+}

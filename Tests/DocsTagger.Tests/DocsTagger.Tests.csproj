@@ -16,12 +16,16 @@
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.11" />
+    <!-- Для проверок моделей страниц (AuditLogViewModel использует ObservableObject). -->
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
   </ItemGroup>
 
   <ItemGroup>
     <Compile Include="..\..\Models\*.cs" LinkBase="Linked\Models" />
     <Compile Include="..\..\Services\*.cs" LinkBase="Linked\Services" />
     <Compile Include="..\..\Services\Abstractions\*.cs" LinkBase="Linked\Services\Abstractions" />
+    <!-- Только модель журнала: остальные ViewModels тянут разметку/WinUI-типы и в тестах не нужны. -->
+    <Compile Include="..\..\ViewModels\AuditLogViewModel.cs" LinkBase="Linked\ViewModels" />
   </ItemGroup>
 
 </Project>

@@ -53,6 +53,10 @@ namespace DocsTagger.ViewModels
         [ObservableProperty]
         private bool _isBusy;
 
+        /// <summary>
+        /// Перечитывает журнал из выбранных баз (с учётом <see cref="SourceIndex"/>) и лимита <see cref="Limit"/>.
+        /// По завершении применяет фильтр по действию, поэтому выбор действия сохраняется после перечитки.
+        /// </summary>
         public async Task LoadAsync()
         {
             IsBusy = true;
@@ -81,6 +85,10 @@ namespace DocsTagger.ViewModels
             }
         }
 
+        /// <summary>
+        /// Фильтр по действию поверх уже загруженного списка (без обращения к базам).
+        /// Источник и «Записей» применяются только при <see cref="LoadAsync"/>.
+        /// </summary>
         public void ApplyFilter()
         {
             var actionFilter = ActionOptions.Count > ActionIndex && ActionIndex > 0
