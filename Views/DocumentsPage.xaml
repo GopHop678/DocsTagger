@@ -26,7 +26,7 @@
 
         <StackPanel Grid.Row="0">
             <TextBlock Text="Документы" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="Все сохранённые связки «файл + теги». Щелчок по строке открывает файл или папку в Проводнике."
+            <TextBlock Text="Все сохранённые записи. Щелчок по строке открывает файл или папку в Проводнике."
                        Style="{StaticResource FieldDescriptionStyle}" />
         </StackPanel>
 

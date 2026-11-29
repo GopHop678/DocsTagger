@@ -13,11 +13,11 @@
         <StackPanel MaxWidth="820" HorizontalAlignment="Left">
 
             <TextBlock Text="Настройки" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="Общая база данных на шаре, порог нечёткого поиска и оформление."
+            <TextBlock Text="Общая база данных, порог нечёткого поиска и оформление."
                        Style="{StaticResource FieldDescriptionStyle}" Margin="0,0,0,12" />
 
             <!-- Общая база данных -->
-            <TextBlock Text="Общая база данных (шара)" Style="{StaticResource SectionHeaderStyle}" />
+            <TextBlock Text="Общая база данных" Style="{StaticResource SectionHeaderStyle}" />
 
             <ToggleSwitch x:Name="UseSharedToggle"
                           Header="Использовать общую базу"
@@ -26,11 +26,11 @@
                           Toggled="UseSharedToggle_Toggled" />
 
             <TextBox x:Name="SharedPathBox"
-                     Header="Путь к общей базе (UNC)"
+                     Header="Путь к общей базе"
                      PlaceholderText="\\server\share\DocsTagger\docs.db"
                      Margin="0,8,0,0" />
 
-            <TextBlock Text="Доступ выполняется под текущей учётной записью Windows (доменная аутентификация), пароль вводить не нужно."
+            <TextBlock Text="Доступ выполняется под текущей учётной записью."
                        Style="{StaticResource FieldDescriptionStyle}" />
 
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
@@ -39,9 +39,6 @@
             </StackPanel>
 
             <InfoBar x:Name="SharedStatusBar" IsOpen="False" IsClosable="False" Margin="0,12,0,0" />
-            <TextBlock Text="Внимание: общая база — это файл SQLite на сетевом ресурсе. При одновременной записи нескольких пользователей возможны блокировки — приложение повторяет операции автоматически."
-                       Style="{StaticResource FieldDescriptionStyle}" />
-
             <!-- Поиск -->
             <TextBlock Text="Нечёткий поиск" Style="{StaticResource SectionHeaderStyle}" />
 

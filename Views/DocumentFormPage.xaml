@@ -39,7 +39,7 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0">
-                    <TextBlock Text="Дата создания (ставится автоматически)" Style="{StaticResource FieldDescriptionStyle}" />
+                    <TextBlock Text="Дата создания" Style="{StaticResource FieldDescriptionStyle}" />
                     <TextBlock x:Name="CreatedAtText" FontWeight="SemiBold" />
                 </StackPanel>
 
