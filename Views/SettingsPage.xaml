@@ -61,10 +61,6 @@
 
             <controls:SelectField x:Name="ThemeBox" FieldId="ThemeBox" Header="Тема" Width="220" HorizontalAlignment="Left" />
 
-            <CheckBox x:Name="LogOpenCheck"
-                      Content="Записывать в журнал открытие записей в Проводнике"
-                      Margin="0,12,0,0" />
-
             <!-- Данные пользователя -->
             <TextBlock Text="Данные пользователя" Style="{StaticResource SectionHeaderStyle}" />
 

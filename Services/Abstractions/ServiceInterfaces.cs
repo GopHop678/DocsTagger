@@ -151,7 +151,5 @@ namespace DocsTagger.Services
         void Delete(DocumentRecord record);
 
         IReadOnlyList<AuditEntry> GetAudit(int limit);
-
-        void WriteSettingsAudit(string detailsJson);
     }
 }

@@ -393,23 +393,12 @@ namespace DocsTagger.Services
                 .ToList();
         }
 
-        /// <summary>Пишет в журнал изменение настроек и открытие записи в Проводнике.</summary>
+        /// <summary>Пишет запись в журнал аудита.</summary>
         public void WriteAudit(string action, string path, string detailsJson)
         {
             try
             {
-                if (action == AuditEntry.ActionOpen && !_settings.Current.LogOpenInExplorer)
-                {
-                    return;
-                }
-
                 var repository = Shared ?? Local;
-
-                if (action == AuditEntry.ActionSettings)
-                {
-                    Local.WriteSettingsAudit(detailsJson);
-                    return;
-                }
 
                 SqliteConnectionFactory.WithRetry(
                     () =>

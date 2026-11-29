@@ -19,9 +19,6 @@ namespace DocsTagger.Models
         /// <summary>Тема оформления: System, Light, Dark.</summary>
         public string Theme { get; set; } = "System";
 
-        /// <summary>Писать в журнал открытие записей в Проводнике.</summary>
-        public bool LogOpenInExplorer { get; set; }
-
         /// <summary>Сколько записей журнала показывать на странице аудита.</summary>
         public int AuditPageSize { get; set; } = 500;
 

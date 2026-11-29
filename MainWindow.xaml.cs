@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using DocsTagger.Infrastructure;
 using DocsTagger.Services;
 using DocsTagger.Views;
@@ -111,10 +112,10 @@ namespace DocsTagger
         {
             try
             {
-                var executable = Environment.ProcessPath;
-                if (!string.IsNullOrEmpty(executable))
+                var icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "DocsTagger.ico");
+                if (File.Exists(icoPath))
                 {
-                    AppWindow.SetIcon(executable);
+                    AppWindow.SetIcon(icoPath);
                 }
             }
             catch (Exception)

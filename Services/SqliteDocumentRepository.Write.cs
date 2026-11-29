@@ -210,22 +210,6 @@ LIMIT $limit;";
                 "GetAudit");
         }
 
-        public void WriteSettingsAudit(string detailsJson)
-        {
-            SqliteConnectionFactory.WithRetry(
-                () =>
-                {
-                    using var connection = SqliteConnectionFactory.Open(DatabasePath);
-                    SqliteSchema.Ensure(connection, _paths, _log);
-                    using var transaction = connection.BeginTransaction();
-                    InsertAudit(connection, transaction, AuditEntry.ActionSettings, string.Empty, string.Empty, detailsJson);
-                    transaction.Commit();
-                    return true;
-                },
-                _log,
-                "WriteSettingsAudit");
-        }
-
         private void InsertAudit(
             SqliteConnection connection,
             SqliteTransaction transaction,

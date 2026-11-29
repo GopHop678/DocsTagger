@@ -9,7 +9,7 @@ using DocsTagger.Services;
 
 namespace DocsTagger.ViewModels
 {
-    /// <summary>Страница настроек: путь к общей базе, порог Левенштейна, тема, журнал.</summary>
+    /// <summary>Страница настроек: путь к общей базе, порог Левенштейна, тема.</summary>
     public sealed partial class SettingsViewModel : ObservableObject
     {
         private readonly ISettingsService _settings;
@@ -55,9 +55,6 @@ namespace DocsTagger.ViewModels
         private double _maxDistance = 1;
 
         [ObservableProperty]
-        private bool _logOpenInExplorer;
-
-        [ObservableProperty]
         private int _themeIndex;
 
         [ObservableProperty]
@@ -92,7 +89,6 @@ namespace DocsTagger.ViewModels
             SharedDatabasePath = current.SharedDatabasePath;
             UseSharedDatabase = current.UseSharedDatabase;
             MaxDistance = current.LevenshteinDistance;
-            LogOpenInExplorer = current.LogOpenInExplorer;
             ThemeIndex = current.Theme switch
             {
                 "Light" => 1,
@@ -154,12 +150,10 @@ namespace DocsTagger.ViewModels
                 AddChange(changes, "путь к общей базе", current.SharedDatabasePath, SharedDatabasePath.Trim());
                 AddChange(changes, "расстояние Левенштейна", current.LevenshteinDistance.ToString(), ((int)MaxDistance).ToString());
                 AddChange(changes, "тема", current.Theme, theme);
-                AddChange(changes, "журналировать открытие в Проводнике", current.LogOpenInExplorer.ToString(), LogOpenInExplorer.ToString());
 
                 var databasePath = SharedDatabasePath.Trim();
                 var useShared = UseSharedDatabase;
                 var distance = (int)MaxDistance;
-                var logOpen = LogOpenInExplorer;
 
                 await Task.Run(() => _settings.Update(s =>
                 {
@@ -167,14 +161,7 @@ namespace DocsTagger.ViewModels
                     s.UseSharedDatabase = useShared;
                     s.LevenshteinDistance = distance;
                     s.Theme = theme;
-                    s.LogOpenInExplorer = logOpen;
                 }));
-
-                if (changes.Count > 0)
-                {
-                    var details = JsonSerializer.Serialize(changes, AuditEntry.JsonOptions);
-                    await Task.Run(() => _store.WriteAudit(AuditEntry.ActionSettings, string.Empty, details));
-                }
 
                 Shell.Window?.ApplyThemeFromSettings();
 

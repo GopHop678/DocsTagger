@@ -161,20 +161,10 @@ namespace DocsTagger.ViewModels
                 : records.OrderByDescending(key).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase);
         }
 
-        /// <summary>ткрывает значение записи: файл, папка, ссылка или текст.</summary>
+        /// <summary>Открывает значение записи: файл, папка, ссылка или текст.</summary>
         public OpenResult Open(DocumentRecord record)
         {
-            var result = _opener.Open(record.UncPath, record.Kind);
-
-            _store.WriteAudit(AuditEntry.ActionOpen, record.UncPath, result.Outcome switch
-            {
-                OpenOutcome.Opened => "Открыто",
-                OpenOutcome.CopiedText => "Скопировано в буфер обмена",
-                OpenOutcome.NothingToOpen => "Нечего открывать",
-                _ => "Ошибка: " + (result.Error ?? string.Empty)
-            });
-
-            return result;
+            return _opener.Open(record.UncPath, record.Kind);
         }
 
         /// <summary>Удаляет запись из базы (файл на диске не трогаем).</summary>

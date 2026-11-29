@@ -269,7 +269,7 @@ function Get-LoggedCount {
     return -1
 }
 
-# --- prepare audit data: 2 creates + 1 settings change ---------------------
+# --- prepare audit data: 2 creates ---------------------
 Nav $cfg.nav.form | Out-Null
 Set-Field $cfg.fields.path $filePath | Out-Null
 Set-Field $cfg.fields.tags $cfg.test.fileTags | Out-Null
@@ -283,31 +283,21 @@ Set-Field $cfg.fields.tags $cfg.test.folderTags | Out-Null
 Click-Element (Find-ByName $cfg.buttons.save) | Out-Null
 Start-Sleep -Seconds 3
 
-Nav $cfg.nav.settings | Out-Null
-Start-Sleep -Seconds 1
-Toggle-Element (Find-ByName $cfg.audit.logOpenCheck) | Out-Null
-Click-Element (Find-ByName $cfg.buttons.saveSettings) | Out-Null
-Start-Sleep -Seconds 3
-
 # --- audit page: every filter refreshes the table without the refresh button
 Nav $cfg.nav.audit | Out-Null
 Start-Sleep -Seconds 2
 
 $total = Get-LoggedCount
-Check 'audit page loads records' ($total -eq 3) "expected 3 rows, got $total"
+Check 'audit page loads records' ($total -eq 2) "expected 2 rows, got $total"
 
 # Action: in-memory filter (no database round trip).
-$picked = Select-Option $cfg.audit.actionField $cfg.audit.actionSettings
-$afterSettings = Get-LoggedCount
-Check 'action filter applies without refresh' ($picked -and $afterSettings -eq 1) "picked=$picked, rows=$afterSettings"
-
 $picked = Select-Option $cfg.audit.actionField $cfg.audit.actionCreate
 $afterCreate = Get-LoggedCount
 Check 'create filter applies without refresh' ($picked -and $afterCreate -eq 2) "picked=$picked, rows=$afterCreate"
 
 $picked = Select-Option $cfg.audit.actionField $cfg.audit.actionAll
 $afterAll = Get-LoggedCount
-Check 'all-actions filter restores rows' ($picked -and $afterAll -eq 3) "picked=$picked, rows=$afterAll"
+Check 'all-actions filter restores rows' ($picked -and $afterAll -eq 2) "picked=$picked, rows=$afterAll"
 
 # Source: switching the database requires a reload (shared DB is not configured -> empty).
 $picked = Select-Option $cfg.audit.sourceField $cfg.audit.sourceShared
@@ -316,20 +306,20 @@ Check 'source filter reloads shared database' ($picked -and $afterShared -eq 0) 
 
 $picked = Select-Option $cfg.audit.sourceField $cfg.audit.sourceBoth
 $afterBoth = Get-LoggedCount
-Check 'source filter restores local rows' ($picked -and $afterBoth -eq 3) "picked=$picked, rows=$afterBoth"
+Check 'source filter restores local rows' ($picked -and $afterBoth -eq 2) "picked=$picked, rows=$afterBoth"
 
 # Limit: changing the value refreshes the table (debounced) without the refresh button.
 $clicked = Click-Spin $cfg.audit.limitField $cfg.audit.decreaseButton ([int]$cfg.audit.limitClicks)
 Start-Sleep -Seconds 2
 $limitValue = Get-Number-Value $cfg.audit.limitField
 $afterLimit = Get-LoggedCount
-Check 'limit change keeps table without refresh' ($clicked -and $limitValue -eq $cfg.audit.limitValue -and $afterLimit -eq 3) "clicked=$clicked, value=$limitValue, rows=$afterLimit"
+Check 'limit change keeps table without refresh' ($clicked -and $limitValue -eq $cfg.audit.limitValue -and $afterLimit -eq 2) "clicked=$clicked, value=$limitValue, rows=$afterLimit"
 
 # The refresh button still works.
 Click-Element (Find-ByName $cfg.buttons.refresh) | Out-Null
 Start-Sleep -Seconds 3
 $afterRefresh = Get-LoggedCount
-Check 'refresh button still works' ($afterRefresh -eq 3) "expected 3 rows, got $afterRefresh"
+Check 'refresh button still works' ($afterRefresh -eq 2) "expected 2 rows, got $afterRefresh"
 
 # --- finish ----------------------------------------------------------------
 $results.Add('')

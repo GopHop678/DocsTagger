@@ -16,8 +16,6 @@ namespace DocsTagger.Models
         public const string ActionCreate = "Create";
         public const string ActionUpdate = "Update";
         public const string ActionDelete = "Delete";
-        public const string ActionOpen = "OpenInExplorer";
-        public const string ActionSettings = "SettingsChange";
 
         public long Id { get; set; }
 
@@ -48,8 +46,6 @@ namespace DocsTagger.Models
             ActionCreate => "Создание",
             ActionUpdate => "Изменение",
             ActionDelete => "Удаление",
-            ActionOpen => "Открытие",
-            ActionSettings => "Настройки",
             _ => Action
         };
 

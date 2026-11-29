@@ -40,7 +40,6 @@ namespace DocsTagger.Views
             SharedPathBox.Text = ViewModel.SharedDatabasePath;
             UseSharedToggle.IsOn = ViewModel.UseSharedDatabase;
             MaxDistanceBox.Value = ViewModel.MaxDistance;
-            LogOpenCheck.IsChecked = ViewModel.LogOpenInExplorer;
             SharedPathBox.IsEnabled = ViewModel.UseSharedDatabase;
 
             _initializing = false;
@@ -65,7 +64,6 @@ namespace DocsTagger.Views
             ViewModel.SharedDatabasePath = SharedPathBox.Text ?? string.Empty;
             ViewModel.UseSharedDatabase = UseSharedToggle.IsOn;
             ViewModel.MaxDistance = double.IsNaN(MaxDistanceBox.Value) ? 1 : MaxDistanceBox.Value;
-            ViewModel.LogOpenInExplorer = LogOpenCheck.IsChecked == true;
             ViewModel.ThemeIndex = ThemeBox.SelectedIndex >= 0 ? ThemeBox.SelectedIndex : 0;
         }
 
